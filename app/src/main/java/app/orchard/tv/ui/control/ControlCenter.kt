@@ -794,10 +794,11 @@ private fun ModePill(
     onClick: () -> Unit,
 ) {
     Pressable(onClick = onClick, modifier = modifier, focusedScale = 1.04f) { state ->
+        // 选中原来用 Palette.Fill（约 18% 白），亮壁纸上几乎看不出选中哪档，改成接近实白 + 深色字。
         val bg by animateColorAsState(
             when {
                 state.focused -> Palette.Focus
-                selected -> Palette.Fill
+                selected -> Palette.Focus.copy(alpha = 0.85f)
                 else -> Color.Transparent
             },
             tween(140, easing = Motion.EaseOut),
@@ -805,11 +806,13 @@ private fun ModePill(
         )
         val fg = when {
             state.focused -> Palette.OnFocus
-            selected -> Palette.Label
+            selected -> Palette.OnFocus
             else -> Palette.SecondaryLabel
         }
         Box(
-            Modifier.fillMaxWidth().height(38.dp).smoothBackground({ bg }, 19.dp).padding(horizontal = 8.dp),
+            Modifier.fillMaxWidth().height(38.dp).smoothBackground({ bg }, 19.dp)
+                .then(if (state.focused) Modifier.border(2.dp, Color(0x33000000), RoundedCornerShape(19.dp)) else Modifier)
+                .padding(horizontal = 8.dp),
             contentAlignment = Alignment.Center,
         ) {
             BasicText(
@@ -825,8 +828,8 @@ private fun ModePill(
 /** 开关类按钮「关」时的颜色：实实在在的灰，别拿 60% 白去糊，糊在亮壁纸上还是像开着。 */
 private val OffTint = Color(0xFF9A9AA2)
 
-/** 控制中心面板宽度。300dp 里一排三个按钮刚好，四个右边会被裁掉；车机 1920 宽，360dp 只占三分之一。 */
-private val CcWidth = 360.dp
+/** 控制中心面板宽度。一排三个按钮（3×70 + 2×10 间距）在 300dp 里放得下，也不占太多壁纸。 */
+private val CcWidth = 300.dp
 
 /** A round Control Center button: frosted at rest, white when focused. */
 @Composable
