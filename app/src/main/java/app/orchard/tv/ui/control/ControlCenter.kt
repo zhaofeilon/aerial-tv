@@ -141,6 +141,8 @@ fun ControlCenter(
     onShelf: Boolean = false,
     focusInputSettings: Boolean = false,
     focus: ControlCenterFocus = ControlCenterFocus.Default,
+    /** Home's screensaver, started from the panel: its picture is in Personalize, a few presses away. */
+    onStartScreensaver: () -> Unit = {},
 ) {
     BackHandler(enabled = visible) {
         when (page) {
@@ -168,21 +170,27 @@ fun ControlCenter(
         Box(Modifier.fillMaxSize().dismissOnTap(onClose).background(Color.Black.copy(alpha = 0.28f)))
     }
 
-    Box(Modifier.fillMaxSize().padding(top = 24.dp, end = 32.dp), contentAlignment = Alignment.TopEnd) {
+    // The panel drops from the corner chosen in Personalize (ccLeft): on a car head unit the keys
+    // and the climate strip live along the right edge, and the panel opened over them.
+    val ccLeft = AerialSettings.ccLeft
+    Box(
+        Modifier.fillMaxSize().padding(top = 24.dp, start = if (ccLeft) 32.dp else 0.dp, end = if (ccLeft) 0.dp else 32.dp),
+        contentAlignment = if (ccLeft) Alignment.TopStart else Alignment.TopEnd,
+    ) {
         // The first opening composed the panel and then, frame after frame, gave the GPU its
         // pictures, glyphs and shaders for the first time: 55-95 ms a frame for the whole drop-in,
         // against about 26 ms on the second opening (Xiaomi MiTV-MFTR0, release build). Drawn once
         // at 1% while Home is idle, without focus, the first opening is like the second.
         if (warm && !visible) {
             Column(Modifier.graphicsLayer { alpha = 0.01f }.width(300.dp).liquidGlass(24.dp).padding(16.dp)) {
-                MainPage(vm, now, takeFocus = false, poll = false, onOpen = onOpen)
+                MainPage(vm, now, takeFocus = false, poll = false, onOpen = onOpen, onStartScreensaver = onStartScreensaver)
             }
         }
         AnimatedVisibility(
             visible = visible,
             // Grows out of the corner where the status pill lives; leaves faster than it came.
-            enter = fadeIn(tween(200, easing = Motion.EaseOut)) + scaleIn(tween(280, easing = Motion.Drawer), initialScale = 0.9f, transformOrigin = TransformOrigin(1f, 0f)),
-            exit = fadeOut(tween(160, easing = Motion.EaseOut)) + scaleOut(tween(160, easing = Motion.EaseOut), targetScale = 0.95f, transformOrigin = TransformOrigin(1f, 0f)),
+            enter = fadeIn(tween(200, easing = Motion.EaseOut)) + scaleIn(tween(280, easing = Motion.Drawer), initialScale = 0.9f, transformOrigin = TransformOrigin(if (ccLeft) 0f else 1f, 0f)),
+            exit = fadeOut(tween(160, easing = Motion.EaseOut)) + scaleOut(tween(160, easing = Motion.EaseOut), targetScale = 0.95f, transformOrigin = TransformOrigin(if (ccLeft) 0f else 1f, 0f)),
         ) {
             Column(
                 Modifier
@@ -210,7 +218,7 @@ fun ControlCenter(
                             CcPage.Main -> if (Restricted.active) {
                                 KidsPage(vm, now, visible)
                             } else {
-                                MainPage(vm, now, takeFocus = visible, focus = focus, poll = visible, onOpen = onOpen)
+                                MainPage(vm, now, takeFocus = visible, focus = focus, poll = visible, onOpen = onOpen, onStartScreensaver = onStartScreensaver)
                             }
                             CcPage.Inputs -> InputsPage(vm, visible && page == p, focusInputSettings, onOpen)
                             CcPage.InputSettings -> InputSettingsPage(vm, visible && page == p)
@@ -274,18 +282,22 @@ private fun MainPage(
     /** The row polls the picture service, so only the copy that is on screen may do it. */
     poll: Boolean,
     onOpen: (android.content.Intent) -> Unit,
+    onStartScreensaver: () -> Unit,
 ) {
     val context = LocalContext.current
     // The laser level belongs to the laser sets only (HisenseLaserPanel); every other TV keeps
     // the brightness row it had.
     val laser = remember { HisenseLaserPanel.usable(context) }
-    val showsVolume = remember { OutputDevice.showsVolume(context) }
-    val showsBrightness = remember { OutputDevice.showsBrightness() && !SystemProbe.hidesBrightness(context) }
     PollBrightness(vm, laser, poll)
     val first = remember { FocusRequester() }
     val personalizeFocus = remember { FocusRequester() }
     val networkFocus = remember { FocusRequester() }
     val settingsFocus = remember { FocusRequester() }
+    val hotspotFocus = remember { FocusRequester() }
+    // A tablet (or an input-less box) has no source to switch to, and Android lists no input for it.
+    // Its row carries Bluetooth and the hotspot instead, the radios such a device does have. Read
+    // live from the state, so the row settles as soon as the input list has been read.
+    val noSources = vm.loaded && vm.sources.isEmpty() && SystemProbe.looksLikeTablet(context)
     // The buttons share one row above a panel-wide slider, so focus searching up from it has three
     // equally near choices and takes the middle one, Network, whichever button Down came from
     // (75A7D). Remember that button and send Up back to it.
@@ -295,7 +307,7 @@ private fun MainPage(
     LaunchedEffect(Unit) {
         // Once as it opens: what is plugged in may have changed since the list was read.
         vm.refreshSources(again = true)
-        while (vm.sources.isEmpty()) {
+        while (vm.sources.isEmpty() && !SystemProbe.looksLikeTablet(context)) {
             delay(3000)
             vm.refreshSources()
         }
@@ -331,19 +343,45 @@ private fun MainPage(
                     modifier = Modifier.widthIn(max = 110.dp),
                 )
                 if (net.vpn) VpnBadge(Palette.SecondaryLabel, fontSize = 9.sp)
+                if (noSources) RadioBadges(poll)
             }
         }
 
         Spacer(Modifier.height(12.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            RoundButton(
-                Glyph.Input, stringResource(R.string.cc_inputs),
-                focusRequester = first,
-                modifier = Modifier.onFocusChanged { if (it.isFocused) cameFrom = first },
-            ) {
-                // TCL lists no inputs to Android; its own input panel is the next best thing.
-                vm.overlay = if (vm.sources.isEmpty() && SystemProbe.openInputPicker(context)) Overlay.None
-                else Overlay.ControlCenter(CcPage.Inputs)
+            if (noSources) {
+                RoundButton(
+                    Glyph.Bluetooth, stringResource(R.string.cc_bluetooth),
+                    focusRequester = first,
+                    modifier = Modifier.onFocusChanged { if (it.isFocused) cameFrom = first },
+                ) {
+                    vm.whenUnlocked {
+                        val pages = SystemProbe.bluetoothSettingsIntents(context)
+                        LaunchFallback.arm(pages.drop(1))
+                        onOpen(pages.first())
+                    }
+                }
+                RoundButton(
+                    Glyph.Hotspot, stringResource(R.string.cc_hotspot),
+                    focusRequester = hotspotFocus,
+                    modifier = Modifier.onFocusChanged { if (it.isFocused) cameFrom = hotspotFocus },
+                ) {
+                    vm.whenUnlocked {
+                        val pages = SystemProbe.hotspotSettingsIntents(context)
+                        LaunchFallback.arm(pages.drop(1))
+                        onOpen(pages.first())
+                    }
+                }
+            } else {
+                RoundButton(
+                    Glyph.Input, stringResource(R.string.cc_inputs),
+                    focusRequester = first,
+                    modifier = Modifier.onFocusChanged { if (it.isFocused) cameFrom = first },
+                ) {
+                    // TCL lists no inputs to Android; its own input panel is the next best thing.
+                    vm.overlay = if (vm.sources.isEmpty() && SystemProbe.openInputPicker(context)) Overlay.None
+                    else Overlay.ControlCenter(CcPage.Inputs)
+                }
             }
             RoundButton(
                 when (vm.network.kind) { NetKind.Ethernet -> Glyph.Ethernet; NetKind.Offline -> Glyph.Offline; else -> Glyph.Wifi },
@@ -370,12 +408,17 @@ private fun MainPage(
         }
 
         Spacer(Modifier.height(12.dp))
-        // A box or stick has neither a panel nor, with its volume fixed, a sound level of its own (#1307).
-        if (showsVolume) {
-            VolumeRow(vm, cameFrom)
-            Spacer(Modifier.height(6.dp))
-        }
-        if (showsBrightness) BrightnessRow(vm, laser)
+        // The screensaver, one press from here: its picture and timing live in Personalize, and
+        // reaching them took four presses on a car head unit. The sound and brightness sliders are
+        // gone: the car has its own keys for both, and its firmware answers neither (#2150).
+        MenuRow(
+            Glyph.Moon,
+            stringResource(R.string.cc_screensaver),
+            onClick = {
+                vm.overlay = Overlay.None
+                onStartScreensaver()
+            },
+        )
 
         Spacer(Modifier.height(6.dp))
         // A parent left Kids and Elders mode: one press back into it, no PIN.
@@ -426,6 +469,31 @@ private fun MainPage(
                 trailing = "›",
             )
         }
+    }
+}
+
+/**
+ * Bluetooth and hotspot beside the Wi-Fi name, for the devices whose row carries those buttons.
+ * Bluetooth on is always on screen, dimmed while it is off; the hotspot only while it shares the
+ * link (see [SystemProbe.hotspotOn], null where the firmware does not answer). [poll] gates the
+ * read, as for brightness: the warm-up copy of the panel must not query the radios.
+ */
+@Composable
+private fun RadioBadges(poll: Boolean) {
+    val context = LocalContext.current
+    var bluetooth by remember { mutableStateOf(SystemProbe.bluetoothOn(context)) }
+    var hotspot by remember { mutableStateOf(SystemProbe.hotspotOn(context)) }
+    LaunchedEffect(poll) {
+        if (!poll) return@LaunchedEffect
+        while (true) {
+            bluetooth = SystemProbe.bluetoothOn(context)
+            hotspot = SystemProbe.hotspotOn(context)
+            delay(3000)
+        }
+    }
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        GlyphIcon(Glyph.Bluetooth, if (bluetooth) Palette.Label else Palette.SecondaryLabel, 14.dp)
+        if (hotspot == true) GlyphIcon(Glyph.Hotspot, Palette.Label, 14.dp)
     }
 }
 

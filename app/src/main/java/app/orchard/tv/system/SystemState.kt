@@ -446,6 +446,61 @@ object SystemProbe {
         )
     }
 
+    /**
+     * Bluetooth and hotspot pages for the Control Center row on devices with no inputs (tablets and
+     * input-less boxes). The plain actions first; a firmware that keeps tethering inside its own
+     * settings app answers only the generic pages, which [allResolvable] keeps as the last resort.
+     */
+    fun bluetoothSettingsIntents(context: Context): List<Intent> = allResolvable(
+        context,
+        Intent(Settings.ACTION_BLUETOOTH_SETTINGS),
+        Intent(Settings.ACTION_WIRELESS_SETTINGS),
+        Intent(Settings.ACTION_SETTINGS),
+    )
+
+    fun hotspotSettingsIntents(context: Context): List<Intent> = allResolvable(
+        context,
+        Intent("android.settings.TETHER_SETTINGS"),
+        Intent(Intent.ACTION_MAIN).setComponent(ComponentName("com.android.settings", "com.android.settings.TetherSettings")),
+        Intent(Intent.ACTION_MAIN).setComponent(ComponentName("com.android.settings", "com.android.settings.wifi.tether.WifiTetherSettings")),
+        Intent(Settings.ACTION_WIRELESS_SETTINGS),
+        Intent(Settings.ACTION_SETTINGS),
+    )
+
+    /**
+     * A tablet rather than a TV: the TV features are absent, which is what decides whether Control
+     * Center offers the source button or Bluetooth and the hotspot. Read together with an empty
+     * input list, so a TV whose firmware hides its inputs (TCL, Hisense VIDAA) keeps the source
+     * button it needs.
+     */
+    fun looksLikeTablet(context: Context): Boolean {
+        val pm = context.packageManager
+        return !pm.hasSystemFeature(PackageManager.FEATURE_LEANBACK) &&
+            !pm.hasSystemFeature(PackageManager.FEATURE_TELEVISION)
+    }
+
+    /**
+     * Bluetooth on, for the badge beside Wi-Fi. Settings.Global needs no BLUETOOTH permission, so
+     * this works on Android 12 too, where BluetoothAdapter.isEnabled would ask for BLUETOOTH_CONNECT.
+     */
+    fun bluetoothOn(context: Context): Boolean =
+        runCatching { Settings.Global.getInt(context.contentResolver, Settings.Global.BLUETOOTH_ON, 0) == 1 }.getOrDefault(false)
+
+    /**
+     * Hotspot on, or null where the firmware does not answer: Android 10 moved tethering out of
+     * WifiManager, and the hidden APIs are refused to apps. A null badge is simply not drawn.
+     */
+    fun hotspotOn(context: Context): Boolean? {
+        val wifi = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager ?: return null
+        val state = runCatching {
+            val get = WifiManager::class.java.getMethod("getWifiApState")
+            get.isAccessible = true
+            get.invoke(wifi) as Int
+        }.getOrNull() ?: return null
+        // WIFI_AP_STATE_ENABLING and WIFI_AP_STATE_ENABLED, the values the hidden AP API reports.
+        return state == 12 || state == 13
+    }
+
     // Hisense H55E9A (Android 8): the OEM connection panel works, while the leftover AOSP
     // NetworkActivity can crash in its subpages (#760). Other TVs keep their existing order.
     // Use the OEM network category action, not WIFI_SETTINGS which opens the Wi-Fi list directly.
