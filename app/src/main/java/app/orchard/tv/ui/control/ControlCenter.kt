@@ -466,11 +466,17 @@ private fun MainPage(
                 add { RoundButton(Glyph.Antenna, stringResource(R.string.cc_car_position_light)) { CarControl.positionLight(context) } }
                 add { RoundButton(Glyph.Bag, stringResource(R.string.cc_car_fuel_cap)) { CarControl.unlockFuelCap(context) } }
             }
+            // 和能源模式用同一套三列：整行铺满、8dp 间距、每格等权，圆钮在格里居中。
+            // 这样上下两排的按钮正好落在三档药丸的中线上，看着是一套栅格。
             Column {
                 val rows = (actions.size + 2) / 3
                 for (row in 0 until rows) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        for (i in row * 3 until minOf((row + 1) * 3, actions.size)) actions[i]()
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        for (i in row * 3 until minOf((row + 1) * 3, actions.size)) {
+                            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { actions[i]() }
+                        }
+                        // 最后一行不满三个：补空格子，别把剩下的按钮抻开、错开中线。
+                        repeat(3 - (minOf((row + 1) * 3, actions.size) - row * 3)) { Box(Modifier.weight(1f)) }
                     }
                     if (row < rows - 1) Spacer(Modifier.height(10.dp))
                 }
