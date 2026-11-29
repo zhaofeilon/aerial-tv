@@ -170,9 +170,18 @@ class ConfigReceiver : BroadcastReceiver() {
         }
         intent.getStringExtra("vehicle_probe")?.let { text ->
             AerialSettings.init(context)
-            resultData = runCatching {
-                VehicleTelemetry.probe(AerialSettings.didsOf(text).ifEmpty { listOf(0x01F0, 0x01A0) })
-            }.getOrElse { "vehicle_probe: ${it.javaClass.simpleName} ${it.message}" }
+            val dids = AerialSettings.didsOf(text).ifEmpty { listOf(0x01F0, 0x01A0) }
+            // A socket on the main thread throws (NetworkOnMainThreadException), and the receiver
+            // has ten seconds: wait for the gateway in a thread of its own, and answer with what it said.
+            val answer = arrayOf("vehicle_probe: timeout")
+            val done = java.util.concurrent.CountDownLatch(1)
+            Thread({
+                answer[0] = runCatching { VehicleTelemetry.probe(dids) }
+                    .getOrElse { "vehicle_probe: ${it.javaClass.simpleName} ${it.message}" }
+                done.countDown()
+            }, "AerialVehicleProbe").start()
+            done.await(8, java.util.concurrent.TimeUnit.SECONDS)
+            resultData = answer[0]
             return
         }
         // ... --ez diag true / --ez mode_switch false / --ez soft_layer true   (see DiagLog;
