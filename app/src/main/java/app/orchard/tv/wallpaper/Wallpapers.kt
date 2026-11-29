@@ -270,6 +270,36 @@ object Wallpapers {
     }
 
     /**
+     * The wallpapers on offer, in the order Personalize shows them: a hand sliding through them
+     * meets what it saw there. Sources' pictures stay out: those are for a home with a set-top box.
+     */
+    fun gallery(): List<String> = buildList {
+        val all = items
+        all.filter { it.kind == WallpaperKind.Live }.forEach { add(it.id) }
+        val videos = all.filter { it.kind == WallpaperKind.Video && it.id != VIDEOS }
+        if (videos.size > 1) add(VIDEOS)
+        videos.forEach { add(it.id) }
+        if (all.any { it.kind == WallpaperKind.Daily }) add(LATEST_DAILY)
+        val photos = all.filter { it.kind == WallpaperKind.Photo }
+        if (photos.size > 1) add(ROTATE_PHOTOS)
+        photos.forEach { add(it.id) }
+        all.filter { it.kind == WallpaperKind.Builtin && it.id in FEATURED_BUILTINS }.forEach { add(it.id) }
+        all.filter { it.kind == WallpaperKind.Auto }.forEach { add(it.id) }
+    }
+
+    /**
+     * The wallpaper [delta] places from the one showing, round the ends of [gallery]; the first when
+     * the showing one is not among them (a source's picture, a video taken away). Null with none.
+     */
+    fun step(delta: Int, from: String = selectedId): String? {
+        val list = gallery()
+        if (list.isEmpty()) return null
+        val now = list.indexOf(from)
+        if (now < 0) return list.first()
+        return list[Math.floorMod(now + delta, list.size)]
+    }
+
+    /**
      * A new install's screensaver follows the wallpaper. One that was already in use when that came
      * (1.38) keeps what it showed, aerial films, until the owner chooses. Kept either way, so it
      * does not change with a later update.
