@@ -9,6 +9,8 @@
     <string name="cc_inputs">Джерела</string>
     <string name="cc_network">Мережа</string>
     <string name="cc_settings">Налаштування</string>
+    <string name="cc_bluetooth">Bluetooth</string>
+    <string name="cc_hotspot">Хотспот</string>
     <string name="cc_volume">Гучність</string>
     <string name="cc_muted">Звук вимкнено</string>
     <string name="cc_volume_external">На аудіосистемі</string>
@@ -66,6 +68,7 @@
     <string name="cc_brightness">Яскравість</string>
     <string name="cc_brightness_in_settings">Налаштування зображення</string>
     <string name="cc_personalize">Персоналізація</string>
+    <string name="cc_screensaver">Заставка</string>
     <string name="wp_title">Персоналізація</string>
     <string name="wp_wallpaper">Шпалери</string>
     <string name="wp_weather">Погода</string>
@@ -123,6 +126,14 @@
     <string name="st_clock_left">Угорі ліворуч</string>
     <string name="st_clock_right">Угорі праворуч</string>
     <string name="st_clock_hint">Де розташовані годинник, дата та погода.</string>
+    <string name="st_cc_side">Пункт керування</string>
+    <string name="st_cc_side_hint">З якого кута виїжджає панель.</string>
+    <string name="st_cc_left">Зліва вгорі</string>
+    <string name="st_bottom_inset">Відступ знизу</string>
+    <string name="st_bottom_inset_hint">Місце під програмами для смуги, яку малює сам екран.</string>
+    <string name="st_refresh">Оновити</string>
+    <string name="st_icon_size">Розмір значків</string>
+    <string name="st_icon_size_hint">Наскільки великі значки програм; менше — для близького екрана.</string>
     <string name="st_clock_size">Розмір годинника</string>
     <string name="st_clock_small">Малий</string>
     <string name="st_clock_large">Великий</string>

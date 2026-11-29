@@ -9,6 +9,8 @@
     <string name="cc_inputs">Көздер</string>
     <string name="cc_network">Желі</string>
     <string name="cc_settings">Параметрлер</string>
+    <string name="cc_bluetooth">Bluetooth</string>
+    <string name="cc_hotspot">Хотспот</string>
     <string name="cc_volume">Дыбыс деңгейі</string>
     <string name="cc_muted">Дыбыс өшірулі</string>
     <string name="cc_volume_external">Аудиожүйеде</string>
@@ -66,6 +68,7 @@
     <string name="cc_brightness">Жарықтық</string>
     <string name="cc_brightness_in_settings">Кескін параметрлері</string>
     <string name="cc_personalize">Жекелендіру</string>
+    <string name="cc_screensaver">Экран қорғаушы</string>
     <string name="wp_title">Жекелендіру</string>
     <string name="wp_wallpaper">Түсқағаз</string>
     <string name="wp_weather">Ауа райы</string>
@@ -123,6 +126,14 @@
     <string name="st_clock_left">Жоғарғы сол жақ</string>
     <string name="st_clock_right">Жоғарғы оң жақ</string>
     <string name="st_clock_hint">Сағат, күн және ауа райы қайда орналасады.</string>
+    <string name="st_cc_side">Басқару орталығы</string>
+    <string name="st_cc_side_hint">Панель қай бұрыштан шығады.</string>
+    <string name="st_cc_left">Сол жақ жоғары</string>
+    <string name="st_bottom_inset">Төменгі шегініс</string>
+    <string name="st_bottom_inset_hint">Бағдарламалар астында экран өзі салатын жолақ үшін орын.</string>
+    <string name="st_refresh">Жаңарту</string>
+    <string name="st_icon_size">Белгіше өлшемі</string>
+    <string name="st_icon_size_hint">Бағдарлама белгішелерінің өлшемі; экран жақын болса, кішірейтеді.</string>
     <string name="st_clock_size">Сағат өлшемі</string>
     <string name="st_clock_small">Кіші</string>
     <string name="st_clock_large">Үлкен</string>

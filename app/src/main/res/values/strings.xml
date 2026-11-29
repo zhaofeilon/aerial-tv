@@ -12,6 +12,8 @@
     <string name="cc_inputs">Inputs</string>
     <string name="cc_network">Network</string>
     <string name="cc_settings">Settings</string>
+    <string name="cc_bluetooth">Bluetooth</string>
+    <string name="cc_hotspot">Hotspot</string>
     <string name="cc_volume">Volume</string>
     <string name="cc_muted">Muted</string>
     <string name="cc_volume_external">On the sound system</string>
@@ -74,6 +76,7 @@
     <string name="cc_brightness">Brightness</string>
     <string name="cc_brightness_in_settings">Picture Settings</string>
     <string name="cc_personalize">Personalize</string>
+    <string name="cc_screensaver">Screensaver</string>
     <string name="wp_title">Personalize</string>
     <string name="wp_wallpaper">Wallpaper</string>
     <string name="wp_weather">Weather</string>
@@ -131,6 +134,14 @@
     <string name="st_clock_left">Top Left</string>
     <string name="st_clock_right">Top Right</string>
     <string name="st_clock_hint">Where the clock, date and weather sit.</string>
+    <string name="st_cc_side">Control Center</string>
+    <string name="st_cc_side_hint">Where the panel drops from.</string>
+    <string name="st_cc_left">Top Left</string>
+    <string name="st_bottom_inset">Bottom Clearance</string>
+    <string name="st_bottom_inset_hint">Room left under the apps for a bar the screen draws over Aerial, like a car head unit’s.</string>
+    <string name="st_refresh">Refresh</string>
+    <string name="st_icon_size">Icon Size</string>
+    <string name="st_icon_size_hint">How big the apps are; smaller suits a screen watched close up.</string>
     <string name="st_clock_size">Clock Size</string>
     <string name="st_clock_small">Small</string>
     <string name="st_clock_large">Large</string>

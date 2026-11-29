@@ -128,6 +128,7 @@ class ConfigReceiver : BroadcastReceiver() {
         val layout = mapOf<String, (Boolean) -> Unit>(
             "large_clock" to AerialSettings::chooseLargeClock,
             "clock_right" to AerialSettings::chooseClockRight,
+            "cc_left" to AerialSettings::chooseCcLeft,
             "one_row_home" to AerialSettings::chooseOneRowHome,
             "peek_next_row" to AerialSettings::choosePeekNextRow,
             "home_plate" to AerialSettings::chooseHomePlate,
@@ -143,6 +144,11 @@ class ConfigReceiver : BroadcastReceiver() {
         if (intent.hasExtra("home_columns")) {
             AerialSettings.init(context)
             AerialSettings.chooseHomeColumns(intent.getIntExtra("home_columns", 5))
+        }
+        // ... --ei home_bottom_inset 64   (room under Home for a bar the screen draws itself)
+        if (intent.hasExtra("home_bottom_inset")) {
+            AerialSettings.init(context)
+            AerialSettings.chooseHomeBottomInset(intent.getIntExtra("home_bottom_inset", 0))
         }
         // ... --ez diag true / --ez mode_switch false / --ez soft_layer true   (see DiagLog;
         //                                 the last two apply the next time Home starts)

@@ -9,6 +9,8 @@
     <string name="cc_inputs">Источники</string>
     <string name="cc_network">Сеть</string>
     <string name="cc_settings">Настройки</string>
+    <string name="cc_bluetooth">Bluetooth</string>
+    <string name="cc_hotspot">Хотспот</string>
     <string name="cc_volume">Громкость</string>
     <string name="cc_muted">Звук выключен</string>
     <string name="cc_volume_external">На аудиосистеме</string>
@@ -66,6 +68,7 @@
     <string name="cc_brightness">Яркость</string>
     <string name="cc_brightness_in_settings">Настройки изображения</string>
     <string name="cc_personalize">Персонализация</string>
+    <string name="cc_screensaver">Экранная заставка</string>
     <string name="wp_title">Персонализация</string>
     <string name="wp_wallpaper">Обои</string>
     <string name="wp_weather">Погода</string>
@@ -123,6 +126,14 @@
     <string name="st_clock_left">Сверху слева</string>
     <string name="st_clock_right">Сверху справа</string>
     <string name="st_clock_hint">Где расположены часы, дата и погода.</string>
+    <string name="st_cc_side">Пункт управления</string>
+    <string name="st_cc_side_hint">Из какого угла выезжает панель.</string>
+    <string name="st_cc_left">Слева вверху</string>
+    <string name="st_bottom_inset">Отступ снизу</string>
+    <string name="st_bottom_inset_hint">Место под приложениями для полосы, которую рисует сам экран.</string>
+    <string name="st_refresh">Обновить</string>
+    <string name="st_icon_size">Размер значков</string>
+    <string name="st_icon_size_hint">Насколько крупные значки приложений; меньше — для близкого экрана.</string>
     <string name="st_clock_size">Размер часов</string>
     <string name="st_clock_small">Маленькие</string>
     <string name="st_clock_large">Большие</string>

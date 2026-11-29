@@ -157,6 +157,35 @@ object AerialSettings {
     var largeClock by mutableStateOf(false); private set
 
     /**
+     * Control Center drops in from the top left instead of the top right: on a car head unit the
+     * volume and climate keys sit on the right of the screen, and the panel opened over them.
+     */
+    var ccLeft by mutableStateOf(false); private set
+
+    /**
+     * Room left under Home for a bar the screen draws over it: a car head unit's climate strip, a
+     * phone's gesture bar. Aerial hides the system bars and draws edge to edge, so a bar that its
+     * firmware keeps on top covers the names under the top row. In dp of the 960×540 canvas.
+     */
+    var homeBottomInset by mutableIntStateOf(0); private set
+
+    /** The inset choices in dp: none, and the heights these bars usually are on a 540 dp canvas. */
+    val HOME_BOTTOM_INSETS = listOf(0, 32, 48, 64, 80)
+
+    /**
+     * How big a tile is, in percent of the width its column gives it: 100 as Aerial always had
+     * them, 90, 80 and 70 for a screen watched close up, where the apps looked oversized (a car
+     * head unit's 1080p panel).
+     */
+    var iconScale by mutableIntStateOf(100); private set
+
+    /** The scale as a factor: [iconScale] percent. */
+    val tileScale: Float get() = iconScale / 100f
+
+    /** The tile sizes on offer, in percent. */
+    val ICON_SCALES = listOf(100, 90, 80, 70)
+
+    /**
      * How often "My Photos, in turn" moves to the next photo, in minutes; a day (1440) unless the
      * owner chose shorter, for a home that wants Home to be a slideshow (issue #1314).
      */
@@ -253,6 +282,9 @@ object AerialSettings {
         peekNextRow = prefs.getBoolean("peek_next_row", true)
         chosenColumns = prefs.getInt("home_columns", DEFAULT_HOME_COLUMNS).takeIf { it in HOME_COLUMNS } ?: DEFAULT_HOME_COLUMNS
         clockRight = prefs.getBoolean("clock_right", false)
+        ccLeft = prefs.getBoolean("cc_left", false)
+        homeBottomInset = prefs.getInt("home_bottom_inset", 0).takeIf { it in HOME_BOTTOM_INSETS } ?: 0
+        iconScale = prefs.getInt("icon_scale", 100).takeIf { it in ICON_SCALES } ?: 100
         largeClock = prefs.getBoolean("large_clock", false)
         clockHours = ClockHours.of(prefs.getString("clock_hours", null))
         homeLocked = prefs.getBoolean("home_locked", false)
@@ -352,6 +384,23 @@ object AerialSettings {
     fun chooseLargeClock(on: Boolean) {
         largeClock = on
         app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putBoolean("large_clock", on) }
+    }
+
+    fun chooseCcLeft(on: Boolean) {
+        ccLeft = on
+        app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putBoolean("cc_left", on) }
+    }
+
+    fun chooseHomeBottomInset(dp: Int) {
+        if (dp !in HOME_BOTTOM_INSETS) return
+        homeBottomInset = dp
+        app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putInt("home_bottom_inset", dp) }
+    }
+
+    fun chooseIconScale(percent: Int) {
+        if (percent !in ICON_SCALES) return
+        iconScale = percent
+        app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putInt("icon_scale", percent) }
     }
 
     fun choosePhotoMinutes(minutes: Int) {
