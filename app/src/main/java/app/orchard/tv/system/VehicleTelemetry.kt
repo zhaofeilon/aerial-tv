@@ -65,15 +65,22 @@ object VehicleTelemetry {
         if (worker?.isAlive == true) return
         running = true
         worker = Thread({
-            while (running) {
-                val fresh = runCatching { round() }.getOrElse { Reading() }
-                reading = fresh
-                val step = if (fresh.replied) FAST_MS else SLOW_MS
-                var waited = 0L
-                while (running && waited < step) {
-                    Thread.sleep(250)
-                    waited += 250
+            // Turning the card off interrupts this thread to end it at once; an InterruptedException
+            // that reached the top of a thread kills the process (FATAL EXCEPTION: AerialVehicle),
+            // so the wait is caught here and the loop just ends.
+            try {
+                while (running) {
+                    val fresh = runCatching { round() }.getOrElse { Reading() }
+                    reading = fresh
+                    val step = if (fresh.replied) FAST_MS else SLOW_MS
+                    var waited = 0L
+                    while (running && waited < step) {
+                        Thread.sleep(250)
+                        waited += 250
+                    }
                 }
+            } catch (_: InterruptedException) {
+                // Finishing early; nothing else to do.
             }
         }, "AerialVehicle").apply { isDaemon = true; start() }
     }
