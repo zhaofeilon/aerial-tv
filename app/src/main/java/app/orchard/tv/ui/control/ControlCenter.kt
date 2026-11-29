@@ -96,6 +96,7 @@ import app.orchard.tv.settings.AerialSettings
 import app.orchard.tv.settings.Restricted
 import app.orchard.tv.settings.RestrictedKind
 import app.orchard.tv.ui.home.kidsTimeLine
+import app.orchard.tv.system.CarControl
 import app.orchard.tv.system.HisenseLaserPanel
 import app.orchard.tv.system.HomeStatus
 import app.orchard.tv.system.LaunchFallback
@@ -348,6 +349,10 @@ private fun MainPage(
         }
 
         Spacer(Modifier.height(12.dp))
+        // 能源模式开车时最常改，放在这一页最显眼的位置：三档并排，当前档高亮。
+        EnergyModeRow(context)
+
+        Spacer(Modifier.height(12.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             if (noSources) {
                 RoundButton(
@@ -405,6 +410,15 @@ private fun MainPage(
                     onOpen(SystemProbe.settingsIntent(context))
                 }
             }
+        }
+
+        Spacer(Modifier.height(14.dp))
+        // 车控：车机面板上那几个常用开关，走车控 App 自己的语音广播通道（见 CarControl）。
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+            RoundButton(Glyph.Sun, stringResource(R.string.cc_car_low_beam)) { CarControl.lowBeam(context) }
+            RoundButton(Glyph.Antenna, stringResource(R.string.cc_car_position_light)) { CarControl.positionLight(context) }
+            RoundButton(Glyph.Power, stringResource(R.string.cc_car_lights_off)) { CarControl.lightsOff(context) }
+            RoundButton(Glyph.Bag, stringResource(R.string.cc_car_fuel_cap)) { CarControl.unlockFuelCap(context) }
         }
 
         Spacer(Modifier.height(12.dp))
@@ -689,6 +703,60 @@ private fun SetupPage(vm: HomeViewModel, takeFocus: Boolean, onOpen: (android.co
                 Spacer(Modifier.height(6.dp))
                 BasicText(stringResource(R.string.cc_setup_scan_hint), style = Type.Caption)
             }
+        }
+    }
+}
+
+/**
+ * 能源模式三档。车控把当前档位镜像到 Settings.Global（strCar1609），读完高亮；
+ * 点一下就走 CarControl 的语音广播通道下发，车控收到后回写这个键。
+ */
+@Composable
+private fun EnergyModeRow(context: android.content.Context) {
+    var mode by remember { mutableStateOf(CarControl.energyMode(context)) }
+    LaunchedEffect(Unit) { mode = CarControl.energyMode(context) }
+    Column {
+        BasicText(
+            stringResource(R.string.cc_energy_mode),
+            style = Type.Caption.copy(color = Palette.SecondaryLabel),
+        )
+        Spacer(Modifier.height(6.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ModePill(stringResource(R.string.cc_energy_ev_first), mode == CarControl.ENERGY_EV_FIRST) {
+                CarControl.setEnergyMode(context, CarControl.ENERGY_EV_FIRST); mode = CarControl.ENERGY_EV_FIRST
+            }
+            ModePill(stringResource(R.string.cc_energy_fuel_first), mode == CarControl.ENERGY_FUEL_FIRST) {
+                CarControl.setEnergyMode(context, CarControl.ENERGY_FUEL_FIRST); mode = CarControl.ENERGY_FUEL_FIRST
+            }
+            ModePill(stringResource(R.string.cc_energy_ev_max), mode == CarControl.ENERGY_EV_MAX) {
+                CarControl.setEnergyMode(context, CarControl.ENERGY_EV_MAX); mode = CarControl.ENERGY_EV_MAX
+            }
+        }
+    }
+}
+
+@Composable
+private fun ModePill(label: String, selected: Boolean, onClick: () -> Unit) {
+    Pressable(onClick = onClick, focusedScale = 1.04f) { state ->
+        val bg by animateColorAsState(
+            when {
+                state.focused -> Palette.Focus
+                selected -> Palette.Fill
+                else -> Color.Transparent
+            },
+            tween(140, easing = Motion.EaseOut),
+            label = "mode-pill-bg",
+        )
+        val fg = when {
+            state.focused -> Palette.OnFocus
+            selected -> Palette.Label
+            else -> Palette.SecondaryLabel
+        }
+        Box(
+            Modifier.height(38.dp).smoothBackground({ bg }, 19.dp).padding(horizontal = 16.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            BasicText(label, style = Type.Body.copy(color = fg), maxLines = 1)
         }
     }
 }

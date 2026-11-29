@@ -77,6 +77,14 @@
     <string name="cc_brightness_in_settings">Picture Settings</string>
     <string name="cc_personalize">Personalize</string>
     <string name="cc_screensaver">Screensaver</string>
+    <string name="cc_energy_mode">Energy Mode</string>
+    <string name="cc_energy_ev_first">EV First</string>
+    <string name="cc_energy_fuel_first">Fuel First</string>
+    <string name="cc_energy_ev_max">EV Only</string>
+    <string name="cc_car_low_beam">Low Beam</string>
+    <string name="cc_car_position_light">Position Light</string>
+    <string name="cc_car_lights_off">Lights Off</string>
+    <string name="cc_car_fuel_cap">Fuel Cap</string>
     <string name="wp_title">Personalize</string>
     <string name="wp_wallpaper">Wallpaper</string>
     <string name="wp_weather">Weather</string>
