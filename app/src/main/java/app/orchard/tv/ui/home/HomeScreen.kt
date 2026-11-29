@@ -60,6 +60,7 @@ import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -105,6 +106,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.launch
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /** The plate's distance from the bottom edge with no second row peeking: as from the sides. */
@@ -166,12 +168,19 @@ internal fun gridGap(columns: Int): Dp = when (columns) {
 internal fun restTileWidth(screenW: Dp, columns: Int): Dp = (screenW - GridMargin * 2 - gridGap(columns) * (columns - 1)) / columns
 
 /** Grid geometry for the screen at hand. On a 1080p TV this is a 960×540 dp canvas. */
-private class GridMetrics(screenW: Dp, screenH: Dp, val columns: Int, oneRow: Boolean, plateNames: Boolean, peek: Boolean, plate: Boolean, largeClock: Boolean, clockRight: Boolean) {
+private class GridMetrics(screenW: Dp, screenH: Dp, val columns: Int, oneRow: Boolean, plateNames: Boolean, peek: Boolean, plate: Boolean, largeClock: Boolean, clockRight: Boolean, scale: Float) {
     val margin = GridMargin
     val gap = gridGap(columns)
-    val tileW = restTileWidth(screenW, columns)
+
+    /** The width a column gives a tile, before [scale]. */
+    private val cellW = restTileWidth(screenW, columns)
+    /** A tile as drawn: [cellW], smaller at the icon size chosen in Personalize. */
+    val tileW = cellW * scale
     val tileH = tileW * 9f / 16f
-    val pitchX = tileW + gap
+    val pitchX = cellW + gap
+
+    /** Room a smaller tile leaves in its column on either side, so the row stays centred. */
+    val slotInset = (cellW - tileW) / 2f
     val pitchY = tileH + 50.dp
 
     /**
@@ -256,7 +265,7 @@ private class GridMetrics(screenW: Dp, screenH: Dp, val columns: Int, oneRow: Bo
             row == 1 && onTop && shelfRows > 1 -> topRowY + shelfSecond
             else -> topRowY + pitchY * row + if (row > 0 && onTop) firstGap else 0.dp
         }
-        return Pair(margin + pitchX * (index % columns), y)
+        return Pair(margin + slotInset + pitchX * (index % columns), y)
     }
 
     fun scrollFor(row: Int, rows: Int): Dp {
@@ -561,8 +570,13 @@ fun HomeScreen(
         val hasPlate = AerialSettings.homePlate
         val largeClock = AerialSettings.largeClock
         val clockRightNow = AerialSettings.clockRight
-        val metrics = remember(maxWidth, maxHeight, columns, oneRow, plateNames, peek, hasPlate, largeClock, clockRightNow) {
-            GridMetrics(maxWidth, maxHeight, columns, oneRow, plateNames, peek, hasPlate, largeClock, clockRightNow)
+        // A screen that draws its own bar over Aerial (a car head unit's climate strip): the grid
+        // is laid out on a canvas that stops above it, as if the screen were that much shorter, so
+        // the names under the top row clear it.
+        val bottomInset = AerialSettings.homeBottomInset.dp
+        val tileScale = AerialSettings.tileScale
+        val metrics = remember(maxWidth, maxHeight, columns, oneRow, plateNames, peek, hasPlate, largeClock, clockRightNow, bottomInset, tileScale) {
+            GridMetrics(maxWidth, maxHeight - bottomInset, columns, oneRow, plateNames, peek, hasPlate, largeClock, clockRightNow, tileScale)
         }
         val collapsePx = with(density) { metrics.collapse.toPx() }
 
@@ -685,6 +699,42 @@ fun HomeScreen(
                 )
                 // While moving an app, a tap on empty space ends the move, as OK does.
                 .pointerInput(Unit) { detectTapGestures { if (movingNow != null) vm.endMove() } }
+                // Two fingers sliding sideways step through the wallpapers, as a phone's pages do.
+                // Watched on the Initial pass and never consumed, so one finger still launches an
+                // app and drags the grid as before; off while a panel or folder is open, an app is
+                // being moved, or the screensaver shows.
+                .pointerInput(gridEnabled, movingNow, overlay, vm.screensaverVisible) {
+                    if (!gridEnabled || movingNow != null || overlay != Overlay.None || vm.screensaverVisible) return@pointerInput
+                    // Far enough that a hand resting on the screen does not switch a wallpaper,
+                    // and more sideways than up or down, so the grid's drag never doubles as one.
+                    val slop = 110.dp.toPx()
+                    var fromX = Float.NaN
+                    var fromY = 0f
+                    var toX = 0f
+                    var toY = 0f
+                    awaitPointerEventScope {
+                        while (true) {
+                            val event = awaitPointerEvent(PointerEventPass.Initial)
+                            val pressed = event.changes.filter { it.pressed }
+                            if (pressed.size >= 2) {
+                                val x = pressed.map { it.position.x }.average().toFloat()
+                                val y = pressed.map { it.position.y }.average().toFloat()
+                                if (fromX.isNaN()) { fromX = x; fromY = y }
+                                toX = x
+                                toY = y
+                            } else if (pressed.isEmpty() && !fromX.isNaN()) {
+                                // Every finger off the screen: one swipe, one wallpaper.
+                                val dx = toX - fromX
+                                val dy = toY - fromY
+                                if (abs(dx) > slop && abs(dx) > abs(dy) * 1.5f) {
+                                    // Sliding left brings the next one in, as a page turns.
+                                    Wallpapers.step(if (dx < 0f) 1 else -1)?.let(Wallpapers::select)
+                                }
+                                fromX = Float.NaN
+                            }
+                        }
+                    }
+                }
                 .graphicsLayer {
                     // Under the frost once it is whole, Home is not drawn at all: on MFTR0 the
                     // picture, plate and tiles cost the GPU as much again as the panel over them.
@@ -708,9 +758,9 @@ fun HomeScreen(
             val plate = if (apps.isEmpty() || !AerialSettings.homePlate) null else with(density) {
                 val second = if (metrics.shelfRows > 1) metrics.shelfSecond else 0.dp
                 Rect(
-                    (metrics.margin - PlatePadH).toPx(),
+                    (metrics.margin + metrics.slotInset - PlatePadH).toPx(),
                     (metrics.topRowY - PlatePadV).toPx(),
-                    (metrics.margin + metrics.pitchX * (columns - 1) + metrics.tileW + PlatePadH).toPx(),
+                    (metrics.margin + metrics.slotInset + metrics.pitchX * (columns - 1) + metrics.tileW + PlatePadH).toPx(),
                     (metrics.topRowY + metrics.tileH + PlatePadV + metrics.firstGap + second).toPx(),
                 )
             }
@@ -883,14 +933,22 @@ fun HomeScreen(
         // The pill holds only the network and Control Center. The time joins it once the clock
         // above the top row has scrolled away, so the screen never shows the time twice. The small
         // clock on the right puts the time and weather just left of the pill.
+        // The pill follows Control Center's corner (ccLeft), so Up from the top row opens the panel
+        // where its owner expects it: on a car head unit, along the left edge.
+        val pillLeft = AerialSettings.ccLeft
         Row(
             Modifier
-                .align(Alignment.TopEnd)
-                .padding(top = 28.dp, end = metrics.margin - 14.dp)
+                .align(if (pillLeft) Alignment.TopStart else Alignment.TopEnd)
+                .padding(
+                    top = 28.dp,
+                    start = if (pillLeft) metrics.margin - 14.dp else 0.dp,
+                    end = if (pillLeft) 0.dp else metrics.margin - 14.dp,
+                )
                 .graphicsLayer { alpha = if (overlay is Overlay.ControlCenter) 0f else 1f },
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (!AerialSettings.largeClock && AerialSettings.clockRight) {
+            // With the pill now on the left, the small clock keeps its own corner (below).
+            if (!AerialSettings.largeClock && AerialSettings.clockRight && !pillLeft) {
                 CornerClock(
                     now = now,
                     modifier = Modifier
@@ -949,6 +1007,30 @@ fun HomeScreen(
             )
         }
 
+        // The small clock, when the pill it used to share a row with has moved to the other corner.
+        if (!AerialSettings.largeClock && AerialSettings.clockRight && pillLeft) {
+            Row(
+                Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(top = 28.dp, end = metrics.margin - 14.dp)
+                    .graphicsLayer { alpha = if (overlay is Overlay.ControlCenter) 0f else 1f },
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                CornerClock(
+                    now = now,
+                    modifier = Modifier
+                        .diagLayer("clock")
+                        .padding(end = 14.dp)
+                        .graphicsLayer {
+                            alpha = 1f - (scroll.value / collapsePx * 1.6f).coerceIn(0f, 1f)
+                            compositingStrategy = CompositingStrategy.ModulateAlpha
+                        },
+                    toSaver = { toSaver.value },
+                    saving = vm.screensaverVisible,
+                )
+            }
+        }
+
         // Once per process, while Home is idle: Control Center, then Personalize, drawn for a few
         // frames, nearly transparent, so that their first opening is not their first draw (see
         // ControlCenter, WallpaperSheet).
@@ -982,6 +1064,7 @@ fun HomeScreen(
             onShelf = !pastShelf,
             focusInputSettings = (overlay as? Overlay.ControlCenter)?.focusInputSettings == true,
             focus = (overlay as? Overlay.ControlCenter)?.focus ?: ControlCenterFocus.Default,
+            onStartScreensaver = onStartScreensaver,
         )
 
         FolderView(
@@ -1063,7 +1146,7 @@ fun HomeScreen(
             visible = moving != null,
             enter = fadeIn(tween(200, easing = Motion.EaseOut)) + slideInVertically(tween(260, easing = Motion.EaseOut)) { it / 2 },
             exit = fadeOut(tween(150, easing = Motion.EaseOut)) + slideOutVertically(tween(150, easing = Motion.EaseOut)) { it / 2 },
-            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 28.dp),
+            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 28.dp + AerialSettings.homeBottomInset.dp),
         ) {
             // Screens that can be touched also say how to move with a finger.
             val touch = LocalConfiguration.current.touchscreen != Configuration.TOUCHSCREEN_NOTOUCH

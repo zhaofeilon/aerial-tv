@@ -613,7 +613,7 @@ object TileFaces {
      * Sizes worked out exactly as AppTile's: a face of another size is simply made there.
      */
     suspend fun prepare(arts: List<TileArt>, screenW: Int, density: Float, focused: Boolean = false) = coroutineScope {
-        val tileW = restTileWidth((screenW / density).dp, AerialSettings.homeColumns).value * density
+        val tileW = restTileWidth((screenW / density).dp, AerialSettings.homeColumns).value * density * AerialSettings.tileScale
         val tileH = tileW * 9f / 16f
         val w = tileW.roundToInt()
         val h = tileH.roundToInt()
