@@ -135,12 +135,12 @@ private val PillTop = 28.dp
 private val PillHeight = 34.dp
 
 /**
- * Where a large clock in the other corner from the pill puts its date: level with the pill, so the
- * two read as one line across the screen rather than the clock hanging lower than the pill (the
- * owner, whose clock sat 80 dp down at the left while the pill was at the top right). The date's
- * capitals are centred on the pill, 19 sp of them being about 13 dp tall.
+ * Where a large clock in the other corner from the pill puts its date: on the pill's centre line,
+ * so the two read as one row across the screen rather than the clock hanging 35 dp lower (the
+ * owner, whose date sat at 80 dp on the left while the pill was at the top right). Measured on the
+ * car: the date's ink centres on this, as the pill's does on its own 45 dp.
  */
-private val LargeClockBesidePill = PillTop + (PillHeight - 13.dp) / 2f
+private val LargeClockBesidePill = PillTop + PillHeight / 2f
 
 /**
  * From the large clock's top to where the shelf may start: its weather line ends some 136 dp down
@@ -224,8 +224,10 @@ private class GridMetrics(screenW: Dp, screenH: Dp, val columns: Int, oneRow: Bo
      */
     val clockY = when {
         !largeClock -> LargeClockTop
-        // The pill in the other corner: the date goes level with it, across the screen.
-        clockRight != pillLeft -> LargeClockBesidePill
+        // The pill in the other corner — a clock at the left, the pill at the right: the date goes
+        // level with it, across the screen. (clockRight is the clock's corner, pillLeft the pill's,
+        // so the two are in different corners when they are equal.)
+        clockRight == pillLeft -> LargeClockBesidePill
         oneRow -> LargeClockTop
         // The same corner: the clock hangs under the pill, or up beside it when two rows need the room.
         else -> (twoRowFit - (if (plate) PlatePadV else 0.dp) - LargeClockHeight)
