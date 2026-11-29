@@ -85,6 +85,7 @@
     <string name="cc_car_position_light">Position Light</string>
     <string name="cc_car_fuel_cap">Fuel Cap</string>
     <string name="cc_mirror_fold">Mirrors</string>
+    <string name="cc_night_mode">Day / Night</string>
     <string name="wp_title">Personalize</string>
     <string name="wp_wallpaper">Wallpaper</string>
     <string name="wp_weather">Weather</string>

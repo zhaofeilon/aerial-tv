@@ -543,6 +543,23 @@ object SystemProbe {
      * Hotspot on, or null where the firmware does not answer: Android 10 moved tethering out of
      * WifiManager, and the hidden APIs are refused to apps. A null badge is simply not drawn.
      */
+    // ---- 昼夜模式（车机自己的深色/浅色皮肤）----
+    // 车机把当前皮肤写在 Settings.Global.C11_SREENMODE（原厂的拼写错误），「0」夜间、「1」白天。
+    // SystemUI 的 SkinManager 挂了这个键的 ContentObserver，车厢里所有 App 的主题跟着它走；
+    // UiModeManager 也听这个键（日志 onC11SkinChanged）。所以直接写这个键就能整机切昼夜，
+    // 不需要 MODIFY_DAY_NIGHT_MODE（那条被固件锁死，setNightMode 会报 Night mode locked）。
+    private const val KEY_SCREEN_THEME = "C11_SREENMODE"
+
+    /** 现在是不是夜间（深色）皮肤；键不存在时按夜间算，跟出厂一致。 */
+    fun screenThemeDark(context: Context): Boolean =
+        runCatching { android.provider.Settings.Global.getString(context.contentResolver, KEY_SCREEN_THEME) }
+            .getOrNull() != "1"
+
+    /** 切昼夜：写键就行，SystemUI 收到变化会刷新所有 App 的皮肤。需要 WRITE_SECURE_SETTINGS。 */
+    fun setScreenThemeDark(context: Context, dark: Boolean): Boolean = runCatching {
+        android.provider.Settings.Global.putString(context.contentResolver, KEY_SCREEN_THEME, if (dark) "0" else "1")
+    }.getOrDefault(false)
+
     fun hotspotOn(context: Context): Boolean? {
         val wifi = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager ?: return null
         val state = runCatching {

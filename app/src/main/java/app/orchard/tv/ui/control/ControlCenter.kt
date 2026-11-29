@@ -363,6 +363,7 @@ private fun MainPage(
             var bluetoothName by remember { mutableStateOf(SystemProbe.bluetoothDeviceName(context)) }
             var wifi by remember { mutableStateOf(SystemProbe.wifiOn(context)) }
             var hotspot by remember { mutableStateOf(SystemProbe.hotspotOn(context)) }
+            var nightTheme by remember { mutableStateOf(SystemProbe.screenThemeDark(context)) }
             // 每次打开这个面板都重读一遍，之后每 2.5 秒对一次：连上的手机、刚起来的热点、
             // 刚连上的 Wi-Fi，名字和状态都晚一两秒才出。
             LaunchedEffect(Unit) {
@@ -372,6 +373,7 @@ private fun MainPage(
                     bluetoothName = SystemProbe.bluetoothDeviceName(context)
                     wifi = SystemProbe.wifiOn(context)
                     hotspot = SystemProbe.hotspotOn(context)
+                    nightTheme = SystemProbe.screenThemeDark(context)
                 }
             }
             val notConnected = stringResource(R.string.cc_not_connected)
@@ -467,6 +469,12 @@ private fun MainPage(
                 add { RoundButton(Glyph.Bag, stringResource(R.string.cc_car_fuel_cap)) { CarControl.unlockFuelCap(context) } }
                 add {
                     RoundButton(Glyph.Refresh, stringResource(R.string.cc_mirror_fold)) { CarControl.toggleMirrors(context) }
+                }
+                add {
+                    RoundButton(Glyph.Moon, stringResource(R.string.cc_night_mode), active = nightTheme) {
+                        val dark = !nightTheme
+                        if (SystemProbe.setScreenThemeDark(context, dark)) nightTheme = dark
+                    }
                 }
             }
             // 和能源模式用同一套三列：整行铺满、8dp 间距、每格等权，圆钮在格里居中。

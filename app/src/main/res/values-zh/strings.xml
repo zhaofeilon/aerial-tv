@@ -84,6 +84,7 @@
     <string name="cc_car_position_light">示廓灯</string>
     <string name="cc_car_fuel_cap">油箱盖</string>
     <string name="cc_mirror_fold">后视镜折叠</string>
+    <string name="cc_night_mode">昼夜模式</string>
     <string name="wp_title">个性化</string>
     <string name="wp_wallpaper">壁纸</string>
     <string name="wp_weather">天气</string>
