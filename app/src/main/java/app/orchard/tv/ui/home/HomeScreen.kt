@@ -146,7 +146,7 @@ private val LargeClockBesidePill = PillTop + PillHeight / 2f
  * From the large clock's top to where the shelf may start: its weather line ends some 136 dp down
  * (216 dp from the top, MiTV-MFTR0, 1.65), and a gap.
  */
-private val LargeClockHeight = 152.dp
+private val LargeClockHeight = 164.dp
 
 /**
  * The highest the large clock may go to make room for two rows, level with the status pill. Only
