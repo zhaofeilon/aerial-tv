@@ -11,6 +11,7 @@ import app.orchard.tv.system.DeviceProfile
 import app.orchard.tv.system.DiagLog
 import app.orchard.tv.system.HisenseSources
 import app.orchard.tv.system.SystemProbe
+import app.orchard.tv.system.VehicleTelemetry
 import app.orchard.tv.update.Updates
 import app.orchard.tv.ui.components.DiagLayers
 import app.orchard.tv.ui.components.UhdCanvas
@@ -135,6 +136,7 @@ class ConfigReceiver : BroadcastReceiver() {
             "show_all_names" to AerialSettings::chooseShowAllNames,
             "screensaver_clock" to AerialSettings::chooseScreensaverClock,
             "screensaver_caption" to AerialSettings::chooseScreensaverCaption,
+            "vehicle_hud" to AerialSettings::chooseVehicleHud,
         ).filterKeys { intent.hasExtra(it) }
         if (layout.isNotEmpty()) {
             AerialSettings.init(context)
@@ -149,6 +151,29 @@ class ConfigReceiver : BroadcastReceiver() {
         if (intent.hasExtra("home_bottom_inset")) {
             AerialSettings.init(context)
             AerialSettings.chooseHomeBottomInset(intent.getIntExtra("home_bottom_inset", 0))
+        }
+        // The car's numbers: --es vehicle_gateway 192.168.1.1:30086, --es vehicle_tire_dids
+        // "0x0301,0x0302,0x0303,0x0304" (front left first; empty turns the tyres off), and
+        // ... --es vehicle_probe "0x01F0,0x01A0"   (what the gateway answers for these DIDs, in hex,
+        //                                 on this process's thread; a negative or unused DID shows
+        //                                 as its raw reply or "no reply")
+        intent.getStringExtra("vehicle_gateway")?.let {
+            AerialSettings.init(context)
+            AerialSettings.chooseVehicleGateway(it)
+            resultData = "vehicle_gateway=${AerialSettings.vehicleGateway}"
+        }
+        intent.getStringExtra("vehicle_tire_dids")?.let { text ->
+            AerialSettings.init(context)
+            AerialSettings.chooseVehicleTireDids(AerialSettings.didsOf(text))
+            resultData = "vehicle_tire_dids=${AerialSettings.vehicleTireDids.joinToString(",")}"
+            return
+        }
+        intent.getStringExtra("vehicle_probe")?.let { text ->
+            AerialSettings.init(context)
+            resultData = runCatching {
+                VehicleTelemetry.probe(AerialSettings.didsOf(text).ifEmpty { listOf(0x01F0, 0x01A0) })
+            }.getOrElse { "vehicle_probe: ${it.javaClass.simpleName} ${it.message}" }
+            return
         }
         // ... --ez diag true / --ez mode_switch false / --ez soft_layer true   (see DiagLog;
         //                                 the last two apply the next time Home starts)
