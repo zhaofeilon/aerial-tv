@@ -115,8 +115,9 @@ import kotlin.math.ceil
 import kotlin.math.cos
 import kotlin.math.roundToInt
 
-// D-pad remotes give no tilt to follow, so the lift itself has to read from across the room.
-private const val FOCUSED_SCALE = 1.15f
+// 焦点放大（原 1.15）在车机上没有必要：屏幕就在眼前，一放大整排图标位移，看着晃。
+// 现在焦点只靠高对比白框、名字和上抬 6dp 来读，图标本身不放大。
+private const val FOCUSED_SCALE = 1f
 private const val PRESSED_SCALE = 1.05f
 
 /**
@@ -557,12 +558,14 @@ fun AppTile(
  * which cost about as much sharpness as the stretch it replaced (Xiaomi MiTV-MFTR0, issue #307).
  */
 private fun focusedPx(px: Float): Int {
+    if (FOCUSED_SCALE <= 1f) return px.roundToInt()
     val r = px.roundToInt()
     return r + 2 * (r * (FOCUSED_SCALE - 1f) / 2f).roundToInt()
 }
 
 /** The tile's zoom for [scale], per axis, so that at [FOCUSED_SCALE] each side is exactly [focusedPx]. */
 private fun GraphicsLayerScope.zoom(scale: Float) {
+    if (FOCUSED_SCALE <= 1f) { scaleX = 1f; scaleY = 1f; return }
     val t = (scale - 1f) / (FOCUSED_SCALE - 1f)
     scaleX = 1f + t * (focusedPx(size.width) / size.width - 1f)
     scaleY = 1f + t * (focusedPx(size.height) / size.height - 1f)
