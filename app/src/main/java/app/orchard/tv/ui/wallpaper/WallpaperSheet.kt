@@ -43,6 +43,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -144,12 +145,15 @@ fun WallpaperSheet(
     val hiddenAppsFocus = remember { FocusRequester() }
     var phoneUrl by remember { mutableStateOf<String?>(null) }
     var qr by remember { mutableStateOf<ImageBitmap?>(null) }
+    // Read the address again on demand: a hotspot switched on, a router joined, a car parked
+    // where no Wi-Fi reaches.
+    var phoneRefresh by remember { mutableIntStateOf(0) }
 
     BackHandler(enabled = visible, onBack = onDismiss)
 
     // The phone page listens all along (PhoneServer.listen); the address is read again each time,
     // as the TV's may have changed.
-    LaunchedEffect(visible) {
+    LaunchedEffect(visible, phoneRefresh) {
         if (!visible) return@LaunchedEffect
         val url = withContext(Dispatchers.IO) { PhoneServer.start(context) }
         phoneUrl = url
@@ -245,6 +249,18 @@ fun WallpaperSheet(
                         AerialSettings.HOME_COLUMNS.map { it to it.toString() },
                         AerialSettings.homeColumns, AerialSettings::chooseHomeColumns,
                     )
+                    // How big a tile is, for a screen watched close up.
+                    Choices(
+                        R.string.st_icon_size, stringResource(R.string.st_icon_size_hint), note,
+                        AerialSettings.ICON_SCALES.map { it to "$it%" },
+                        AerialSettings.iconScale, AerialSettings::chooseIconScale,
+                    )
+                    // Room for a bar the screen keeps over Aerial (a car head unit's bottom strip).
+                    Choices(
+                        R.string.st_bottom_inset, stringResource(R.string.st_bottom_inset_hint), note,
+                        AerialSettings.HOME_BOTTOM_INSETS.map { it to (if (it == 0) stringResource(R.string.st_off) else "$it dp") },
+                        AerialSettings.homeBottomInset, AerialSettings::chooseHomeBottomInset,
+                    )
                     Choices(
                         R.string.st_plate, stringResource(R.string.st_plate_hint), note,
                         listOf(true to R.string.st_plate_glass, false to R.string.st_plate_none),
@@ -286,6 +302,13 @@ fun WallpaperSheet(
                         R.string.st_clock_hours, stringResource(R.string.st_clock_hours_hint), note,
                         listOf(ClockHours.System to R.string.st_clock_hours_system, ClockHours.H24 to R.string.st_clock_hours_24, ClockHours.H12 to R.string.st_clock_hours_12),
                         AerialSettings.clockHours, AerialSettings::chooseClockHours,
+                    )
+                    // Control Center's corner, for car head units and other screens whose own keys
+                    // sit along the right edge.
+                    Choices(
+                        R.string.st_cc_side, stringResource(R.string.st_cc_side_hint), note,
+                        listOf(false to R.string.st_clock_right, true to R.string.st_cc_left),
+                        AerialSettings.ccLeft, AerialSettings::chooseCcLeft,
                     )
                     Choices(
                         R.string.wp_weather, null, note,
@@ -459,7 +482,7 @@ fun WallpaperSheet(
                 Spacer(Modifier.height(24.dp))
             }
             Spacer(Modifier.width(28.dp))
-            PhoneCard(phoneUrl, qr)
+            PhoneCard(phoneUrl, qr, onRefresh = { phoneRefresh++ })
         }
     }
 
@@ -876,7 +899,7 @@ private fun ScreensaverChoice(onStart: () -> Unit, onFocusMode: (ScreensaverMode
 }
 
 @Composable
-private fun PhoneCard(url: String?, qr: ImageBitmap?) {
+private fun PhoneCard(url: String?, qr: ImageBitmap?, onRefresh: () -> Unit) {
     Column(Modifier.width(220.dp).padding(top = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Box(
             Modifier.size(176.dp).smoothBackground(Color.White, 18.dp).padding(14.dp),
@@ -900,6 +923,10 @@ private fun PhoneCard(url: String?, qr: ImageBitmap?) {
             // The whole address, token and all, to type into a computer's browser.
             BasicText(url.removePrefix("http://"), style = Type.Caption.copy(color = Palette.SecondaryLabel))
         }
+        Spacer(Modifier.height(10.dp))
+        // The address is read once, when the sheet opens; the radios may have changed since, or
+        // the hotspot may only just be on.
+        ActionChip(stringResource(R.string.st_refresh), Glyph.Refresh, onRefresh)
     }
 }
 
