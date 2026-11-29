@@ -43,6 +43,8 @@ import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.net.Inet4Address
+import java.net.InetAddress
+import java.net.NetworkInterface
 import java.security.SecureRandom
 
 /**
@@ -641,7 +643,15 @@ class PhoneServer private constructor(private val context: Context, private val 
             return (1..8).map { alphabet[rnd.nextInt(alphabet.length)] }.joinToString("")
         }
 
-        fun lanAddress(context: Context): String? {
+        fun lanAddress(context: Context): String? =
+            networkAddress(context) ?: hotspotAddress()
+
+        /**
+         * The address of the Wi-Fi or Ethernet network the device is on, read from ConnectivityManager.
+         * Null when it is on none: no router, no cable, and tethering, whose access point it owns,
+         * is not a network it is joined to.
+         */
+        private fun networkAddress(context: Context): String? {
             val cm = context.getSystemService<ConnectivityManager>() ?: return null
             val current = cm.currentNetwork()
             // Under a proxy app's VPN the default network is the tunnel, whose address the phone
@@ -659,8 +669,27 @@ class PhoneServer private constructor(private val context: Context, private val 
             }?.hostAddress
         }
 
+        /**
+         * The device's own address on the access point it runs, for a phone joined to its hotspot
+         * with no router around: a car head unit parked, a TV in a room with no Wi-Fi. Android does
+         * not report the access point as a network to the device that runs it, so this reads the
+         * interfaces themselves; the AP is the one that hands its address out as the phone's
+         * gateway, so an address ending in .1 wins. Null when nothing is up but loopback.
+         */
+        private fun hotspotAddress(): String? {
+            val interfaces = runCatching { NetworkInterface.getNetworkInterfaces()?.toList().orEmpty() }
+                .getOrDefault(emptyList())
+            val candidates = interfaces
+                .filter { runCatching { it.isUp && !it.isLoopback }.getOrDefault(false) }
+                .flatMap { nic -> runCatching { nic.inetAddresses.toList() }.getOrDefault(emptyList()) }
+                .filterIsInstance<Inet4Address>()
+                .filterNot { it.isLoopbackAddress || it.isLinkLocalAddress || isBenchmark(it) }
+                .mapNotNull { it.hostAddress }
+            return candidates.firstOrNull { it.endsWith(".1") } ?: candidates.firstOrNull()
+        }
+
         /** 198.18.0.0/15, the range proxy apps put their tunnel in; never a home network. */
-        private fun isBenchmark(address: java.net.InetAddress): Boolean {
+        private fun isBenchmark(address: InetAddress): Boolean {
             val b = address.address
             return b.size == 4 && (b[0].toInt() and 0xff) == 198 && (b[1].toInt() and 0xfe) == 18
         }
