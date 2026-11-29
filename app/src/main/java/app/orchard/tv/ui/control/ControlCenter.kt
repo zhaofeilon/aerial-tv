@@ -466,7 +466,7 @@ private fun MainPage(
                 add { RoundButton(Glyph.Antenna, stringResource(R.string.cc_car_position_light)) { CarControl.positionLight(context) } }
                 add { RoundButton(Glyph.Bag, stringResource(R.string.cc_car_fuel_cap)) { CarControl.unlockFuelCap(context) } }
                 add {
-                    RoundButton(Glyph.Refresh, stringResource(R.string.cc_mirror_fold)) { CarControl.foldMirrors(context) }
+                    RoundButton(Glyph.Refresh, stringResource(R.string.cc_mirror_fold)) { CarControl.toggleMirrors(context) }
                 }
             }
             // 和能源模式用同一套三列：整行铺满、8dp 间距、每格等权，圆钮在格里居中。
