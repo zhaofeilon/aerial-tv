@@ -369,4 +369,8 @@
     <string name="ss_sleep_hint">No screensaver: when the time comes, the TV goes to standby, as with its power button. Many TVs then wake only with the power button.</string>
     <string name="cc_update_to">Update to %1$s</string>
     <string name="cc_not_connected">Not connected</string>
+    <string name="car_status_ok">All clear</string>
+    <string name="car_status_attention">Attention</string>
+    <string name="car_status_service">Service %1$s (%2$s km)</string>
+    <string name="car_status_service_date">Service %1$s</string>
 </resources>

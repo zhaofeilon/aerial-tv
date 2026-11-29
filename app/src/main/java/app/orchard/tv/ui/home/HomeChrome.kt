@@ -80,6 +80,12 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import app.orchard.tv.system.CarStatus
+import kotlinx.coroutines.delay
+import app.orchard.tv.system.SystemProbe
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.layout.onSizeChanged
 import kotlinx.coroutines.Dispatchers
@@ -650,6 +656,8 @@ fun ShelfClock(
     saving: Boolean = false,
     /** The screensaver is carrying Home's wallpaper on: the date and weather go before the time moves. */
     away: Boolean = false,
+    /** A line of its own under the weather (Home's car status, [CarStatusStrip]); nothing on the screensaver. */
+    extra: (@Composable () -> Unit)? = null,
 ) {
     val drift = heldDrift(saving, now)
     val shadow = Shadow(Color.Black.copy(alpha = 0.28f), Offset(0f, 2f), blurRadius = 18f)
@@ -713,6 +721,7 @@ fun ShelfClock(
                 )
             }
         }
+        extra?.invoke()
     }
 }
 
@@ -977,5 +986,84 @@ private fun BatteryBadge(battery: Battery, fg: Color) {
                 cornerRadius = CornerRadius(1.5.dp.toPx()),
             )
         }
+    }
+}
+
+
+/**
+ * Home's car status, the line under the clock: whether the car reports anything wrong and when
+ * its next service is due, from what the head unit's own 健康 panel keeps in Settings.Global
+ * ([CarStatus]). Double-tapping the line hides it — the line still takes its space, so a double
+ * tap in the same place brings it back — and that choice is kept (AerialSettings.showCarStatus).
+ */
+@Composable
+fun CarStatusStrip(
+    alignEnd: Boolean = false,
+    modifier: Modifier = Modifier,
+) {
+    val context = LocalContext.current
+    var reading by remember { mutableStateOf(CarStatus.read(context)) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            reading = CarStatus.read(context)
+            delay(10_000)
+        }
+    }
+    val health = when (reading.healthy) {
+        true -> stringResource(R.string.car_status_ok)
+        false -> stringResource(R.string.car_status_attention)
+        null -> null
+    }
+    val service = reading.maintainDate?.let { date ->
+        reading.maintainKm?.let { km -> stringResource(R.string.car_status_service, date, km) }
+            ?: stringResource(R.string.car_status_service_date, date)
+    }
+    val text = listOfNotNull(health, service).joinToString(" · ")
+    if (text.isEmpty()) return
+    val shadow = Shadow(Color.Black.copy(alpha = 0.28f), Offset(0f, 2f), blurRadius = 14f)
+    val shown = AerialSettings.showCarStatus
+    Box(
+        modifier
+            .height(30.dp)
+            .graphicsLayer {
+                alpha = if (shown) 1f else 0f
+                compositingStrategy = CompositingStrategy.ModulateAlpha
+            }
+            .pointerInput(Unit) {
+                detectTapGestures(onDoubleTap = { AerialSettings.chooseShowCarStatus(!AerialSettings.showCarStatus) })
+            },
+        contentAlignment = if (alignEnd) Alignment.CenterEnd else Alignment.CenterStart,
+    ) {
+        BasicText(
+            text,
+            style = Type.ClockDetail.copy(color = Color.White.copy(alpha = 0.9f), shadow = shadow),
+        )
+    }
+}
+
+/**
+ * The small button beside the status pill that drops the phone's Bluetooth link and leaves
+ * Bluetooth itself on (SystemProbe.disconnectBluetoothAudio) — no need to open Control Center.
+ * Touch only: it stays out of the keys' way, where the pill is what Up leads to.
+ */
+@Composable
+fun HomeCarButton(modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    var busy by remember { mutableStateOf(false) }
+    Box(
+        modifier
+            .size(34.dp)
+            .clip(RoundedCornerShape(50))
+            .background(Color.White.copy(alpha = if (busy) 0.10f else 0.18f))
+            .pointerInput(Unit) {
+                detectTapGestures {
+                    if (busy) return@detectTapGestures
+                    busy = true
+                    SystemProbe.disconnectBluetoothAudio(context) { busy = false }
+                }
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        GlyphIcon(Glyph.Bluetooth, Color.White.copy(alpha = 0.9f), 17.dp)
     }
 }

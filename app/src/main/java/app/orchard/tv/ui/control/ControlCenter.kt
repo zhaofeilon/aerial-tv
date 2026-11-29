@@ -190,18 +190,6 @@ fun ControlCenter(
                 MainPage(vm, now, takeFocus = false, poll = false, onOpen = onOpen, onStartScreensaver = onStartScreensaver)
             }
         }
-        // 只断连、不关蓝牙的那个钮贴在面板外侧，不放面板里：面板里是九宫格，塞进去会破坏三列对齐。
-        if (visible) {
-            Box(
-                Modifier.padding(top = 26.dp).let {
-                    if (ccLeft) it.padding(start = CcWidth + 12.dp) else it.padding(end = CcWidth + 12.dp)
-                },
-            ) {
-                RoundButton(Glyph.Bluetooth, stringResource(R.string.cc_bt_disconnect)) {
-                    SystemProbe.disconnectBluetoothAudio(context) { }
-                }
-            }
-        }
         AnimatedVisibility(
             visible = visible,
             // Grows out of the corner where the status pill lives; leaves faster than it came.

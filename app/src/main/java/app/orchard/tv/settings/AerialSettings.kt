@@ -222,6 +222,12 @@ object AerialSettings {
     var showWeather by mutableStateOf(true); private set
 
     /**
+     * The car's health and next service under the clock (CarStatus), as the head unit's own
+     * 健康/能耗 panel shows them. Double-tapping the line hides it; double-tap again for it back.
+     */
+    var showCarStatus by mutableStateOf(true); private set
+
+    /**
      * The time over Aerial's aerial and photo screensavers (issue #240: TCL's firmware puts its own
      * clock over the system screensaver). The clock screensaver is the clock and keeps it.
      */
@@ -313,6 +319,7 @@ object AerialSettings {
         chosenAllNames = prefs.getBoolean("show_all_names", false)
         wallpaperAlwaysMoves = prefs.getBoolean("wallpaper_always_moves", false)
         showWeather = prefs.getBoolean("show_weather", true)
+        showCarStatus = prefs.getBoolean("show_car_status", true)
         screensaverClock = prefs.getBoolean("screensaver_clock", true)
         screensaverCaption = prefs.getBoolean("screensaver_caption", true)
         // Before 1.28 this was on or off; on meant whichever sounds Aerial played.
@@ -478,6 +485,11 @@ object AerialSettings {
     fun chooseShowWeather(on: Boolean) {
         showWeather = on
         app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putBoolean("show_weather", on) }
+    }
+
+    fun chooseShowCarStatus(on: Boolean) {
+        showCarStatus = on
+        app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putBoolean("show_car_status", on) }
     }
 
     fun chooseScreensaverClock(on: Boolean) {
