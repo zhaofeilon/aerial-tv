@@ -142,6 +142,14 @@
     <string name="st_refresh">Refresh</string>
     <string name="st_icon_size">Icon Size</string>
     <string name="st_icon_size_hint">How big the apps are; smaller suits a screen watched close up.</string>
+    <string name="st_vehicle">Car Card</string>
+    <string name="st_vehicle_hint">The battery’s charge and the tyre pressures on Home, read from the car’s own gateway.</string>
+    <string name="vehicle_soc">Charge</string>
+    <string name="vehicle_tp">Tyres</string>
+    <string name="vehicle_fl">FL</string>
+    <string name="vehicle_fr">FR</string>
+    <string name="vehicle_rl">RL</string>
+    <string name="vehicle_rr">RR</string>
     <string name="st_clock_size">Clock Size</string>
     <string name="st_clock_small">Small</string>
     <string name="st_clock_large">Large</string>

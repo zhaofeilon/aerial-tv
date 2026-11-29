@@ -81,7 +81,6 @@ import app.orchard.tv.settings.AerialSettings
 import app.orchard.tv.settings.ClockHours
 import app.orchard.tv.settings.Restricted
 import app.orchard.tv.settings.RestrictedKind
-import app.orchard.tv.settings.FocusStyle
 import app.orchard.tv.settings.UiSounds
 import app.orchard.tv.settings.Effects
 import app.orchard.tv.system.Sounds
@@ -261,6 +260,13 @@ fun WallpaperSheet(
                         AerialSettings.HOME_BOTTOM_INSETS.map { it to (if (it == 0) stringResource(R.string.st_off) else "$it dp") },
                         AerialSettings.homeBottomInset, AerialSettings::chooseHomeBottomInset,
                     )
+                    // A car's own numbers on Home: the battery and the tyre pressures, read from
+                    // the head unit (VehicleTelemetry); nothing to show on a TV.
+                    Choices(
+                        R.string.st_vehicle, stringResource(R.string.st_vehicle_hint), note,
+                        listOf(true to R.string.st_on, false to R.string.st_off),
+                        AerialSettings.vehicleHud, AerialSettings::chooseVehicleHud,
+                    )
                     Choices(
                         R.string.st_plate, stringResource(R.string.st_plate_hint), note,
                         listOf(true to R.string.st_plate_glass, false to R.string.st_plate_none),
@@ -318,16 +324,13 @@ fun WallpaperSheet(
                 }
                 Spacer(Modifier.height(10.dp))
                 Group { note ->
-                    Choices(
-                        R.string.st_focus_style, null, note,
-                        listOf(FocusStyle.HighContrast to R.string.st_focus_high, FocusStyle.Standard to R.string.st_focus_standard),
-                        AerialSettings.focusStyle, AerialSettings::chooseFocusStyle, first = true,
-                        hintOf = { stringResource(if (it == FocusStyle.HighContrast) R.string.st_focus_high_hint else R.string.st_focus_standard_hint) },
-                    )
+                    // No focus style: a car head unit is touched, not driven from a sofa, so the
+                    // white frame tvOS keeps for D-pad remotes has nothing to answer here.
                     Choices(
                         R.string.st_sounds, null, note,
                         listOf(UiSounds.Tv to R.string.st_sounds_tv, UiSounds.Aerial to R.string.st_sounds_aerial, UiSounds.Off to R.string.st_off),
                         AerialSettings.uiSounds, { AerialSettings.chooseUiSounds(it); Sounds.prepare() },
+                        first = true,
                         hintOf = {
                             when (it) {
                                 UiSounds.Tv -> stringResource(R.string.st_sounds_tv_hint)

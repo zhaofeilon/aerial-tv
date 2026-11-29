@@ -141,6 +141,14 @@
     <string name="st_refresh">刷新</string>
     <string name="st_icon_size">图标大小</string>
     <string name="st_icon_size_hint">应用图标的大小，屏幕看着近就调小一点。</string>
+    <string name="st_vehicle">车况卡片</string>
+    <string name="st_vehicle_hint">在桌面上显示电量与四轮胎压，数据从车机网关读取。</string>
+    <string name="vehicle_soc">电量</string>
+    <string name="vehicle_tp">胎压</string>
+    <string name="vehicle_fl">左前</string>
+    <string name="vehicle_fr">右前</string>
+    <string name="vehicle_rl">左后</string>
+    <string name="vehicle_rr">右后</string>
     <string name="st_clock_size">时钟大小</string>
     <string name="st_clock_small">小</string>
     <string name="st_clock_large">大</string>

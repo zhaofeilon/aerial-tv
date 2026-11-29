@@ -134,6 +134,14 @@
     <string name="st_refresh">Обновить</string>
     <string name="st_icon_size">Размер значков</string>
     <string name="st_icon_size_hint">Насколько крупные значки приложений; меньше — для близкого экрана.</string>
+    <string name="st_vehicle">Карточка авто</string>
+    <string name="st_vehicle_hint">Заряд батареи и давление в шинах на главном экране, из шлюза автомобиля.</string>
+    <string name="vehicle_soc">Заряд</string>
+    <string name="vehicle_tp">Шины</string>
+    <string name="vehicle_fl">FL</string>
+    <string name="vehicle_fr">FR</string>
+    <string name="vehicle_rl">RL</string>
+    <string name="vehicle_rr">RR</string>
     <string name="st_clock_size">Размер часов</string>
     <string name="st_clock_small">Маленькие</string>
     <string name="st_clock_large">Большие</string>
