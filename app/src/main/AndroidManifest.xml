@@ -10,6 +10,11 @@
 
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <!-- Control Center 的蓝牙/热点按钮要能直接开关，不跳系统设置页。
+         这两个在 Android 12 起被 BLUETOOTH_CONNECT 取代，所以限定到 30，免得新系统上还要弹运行时授权。 -->
+    <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
+    <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30" />
+    <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />
     <!-- Only to read the Wi-Fi network name. Granted over adb by tools/install.sh, never prompted. -->
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"
         tools:ignore="CoarseFineLocation" />

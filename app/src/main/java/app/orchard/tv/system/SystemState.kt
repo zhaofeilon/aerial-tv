@@ -3,6 +3,8 @@ package app.orchard.tv.system
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.bluetooth.BluetoothAdapter
+import android.bluetooth.BluetoothManager
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.media.AudioManager
@@ -499,6 +501,40 @@ object SystemProbe {
         }.getOrNull() ?: return null
         // WIFI_AP_STATE_ENABLING and WIFI_AP_STATE_ENABLED, the values the hidden AP API reports.
         return state == 12 || state == 13
+    }
+
+    /**
+     * 蓝牙直接开关，点一下开、再点一下关，不跳系统设置页。Android 11 及以前走 BLUETOOTH_ADMIN
+     * 的老接口（普通权限，装包即授予）；12 起这个接口换成要运行时授权的 BLUETOOTH_CONNECT，
+     * 就不在那里硬试了。null 表示"这次没做成"，由调用方退回原来的设置页。
+     */
+    fun setBluetoothOn(context: Context, on: Boolean): Boolean? {
+        if (Build.VERSION.SDK_INT >= 31) return null
+        val adapter = (context.getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager)?.adapter
+            ?: BluetoothAdapter.getDefaultAdapter() ?: return null
+        return runCatching {
+            @Suppress("DEPRECATION")
+            if (on) adapter.enable() else adapter.disable()
+        }.getOrNull()
+    }
+
+    /**
+     * 热点直接开关。Android 9 及以前只有 WifiManager.setWifiApEnabled 这个隐藏接口，
+     * 车机（SDK 28）上反射能调通；有的固件要求带一个 WifiConfiguration，所以空参数失败再试一次。
+     * 返回 null 表示这台机器答不了，调用方退回设置页。
+     */
+    fun setHotspotOn(context: Context, on: Boolean): Boolean? {
+        val wifi = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager ?: return null
+        val configClass = runCatching { Class.forName("android.net.wifi.WifiConfiguration") }.getOrNull() ?: return null
+        val method = runCatching {
+            WifiManager::class.java
+                .getMethod("setWifiApEnabled", configClass, Boolean::class.javaPrimitiveType)
+                .apply { isAccessible = true }
+        }.getOrNull() ?: return null
+        fun attempt(arg: Any?): Boolean? = runCatching { method.invoke(wifi, arg, on) as Boolean }.getOrNull()
+        attempt(null)?.let { if (it) return true }
+        val config = runCatching { configClass.getDeclaredConstructor().newInstance() }.getOrNull()
+        return attempt(config) ?: false
     }
 
     // Hisense H55E9A (Android 8): the OEM connection panel works, while the leftover AOSP

@@ -355,26 +355,40 @@ private fun MainPage(
         Spacer(Modifier.height(12.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             if (noSources) {
+                // 蓝牙、热点都是点一下开、再点一下关：车机上跳系统设置页太绕，而且盖住整屏。
+                // 车机固件答不了（返回 null）才退回原来的设置页。
+                var bluetooth by remember { mutableStateOf(SystemProbe.bluetoothOn(context)) }
+                var hotspot by remember { mutableStateOf(SystemProbe.hotspotOn(context)) }
                 RoundButton(
                     Glyph.Bluetooth, stringResource(R.string.cc_bluetooth),
+                    active = bluetooth,
                     focusRequester = first,
                     modifier = Modifier.onFocusChanged { if (it.isFocused) cameFrom = first },
                 ) {
                     vm.whenUnlocked {
-                        val pages = SystemProbe.bluetoothSettingsIntents(context)
-                        LaunchFallback.arm(pages.drop(1))
-                        onOpen(pages.first())
+                        if (SystemProbe.setBluetoothOn(context, !bluetooth) == true) {
+                            bluetooth = SystemProbe.bluetoothOn(context)
+                        } else {
+                            val pages = SystemProbe.bluetoothSettingsIntents(context)
+                            LaunchFallback.arm(pages.drop(1))
+                            onOpen(pages.first())
+                        }
                     }
                 }
                 RoundButton(
                     Glyph.Hotspot, stringResource(R.string.cc_hotspot),
+                    active = hotspot == true,
                     focusRequester = hotspotFocus,
                     modifier = Modifier.onFocusChanged { if (it.isFocused) cameFrom = hotspotFocus },
                 ) {
                     vm.whenUnlocked {
-                        val pages = SystemProbe.hotspotSettingsIntents(context)
-                        LaunchFallback.arm(pages.drop(1))
-                        onOpen(pages.first())
+                        if (SystemProbe.setHotspotOn(context, hotspot != true) == true) {
+                            hotspot = SystemProbe.hotspotOn(context)
+                        } else {
+                            val pages = SystemProbe.hotspotSettingsIntents(context)
+                            LaunchFallback.arm(pages.drop(1))
+                            onOpen(pages.first())
+                        }
                     }
                 }
             } else {
@@ -709,6 +723,8 @@ private fun SetupPage(vm: HomeViewModel, takeFocus: Boolean, onOpen: (android.co
 /**
  * 能源模式三档。车控把当前档位镜像到 Settings.Global（strCar1609），读完高亮；
  * 点一下就走 CarControl 的语音广播通道下发，车控收到后回写这个键。
+ * 顺序照车里那排实体顺序：极限纯电、纯电优先、燃油优先（开车时最常用的在最左边）。
+ * 三档平分整行宽度，原来挤在一行里"极限纯电"会被截成"极限纯"。
  */
 @Composable
 private fun EnergyModeRow(context: android.content.Context) {
@@ -720,23 +736,28 @@ private fun EnergyModeRow(context: android.content.Context) {
             style = Type.Caption.copy(color = Palette.SecondaryLabel),
         )
         Spacer(Modifier.height(6.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            ModePill(stringResource(R.string.cc_energy_ev_first), mode == CarControl.ENERGY_EV_FIRST) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ModePill(stringResource(R.string.cc_energy_ev_max), mode == CarControl.ENERGY_EV_MAX, Modifier.weight(1f)) {
+                CarControl.setEnergyMode(context, CarControl.ENERGY_EV_MAX); mode = CarControl.ENERGY_EV_MAX
+            }
+            ModePill(stringResource(R.string.cc_energy_ev_first), mode == CarControl.ENERGY_EV_FIRST, Modifier.weight(1f)) {
                 CarControl.setEnergyMode(context, CarControl.ENERGY_EV_FIRST); mode = CarControl.ENERGY_EV_FIRST
             }
-            ModePill(stringResource(R.string.cc_energy_fuel_first), mode == CarControl.ENERGY_FUEL_FIRST) {
+            ModePill(stringResource(R.string.cc_energy_fuel_first), mode == CarControl.ENERGY_FUEL_FIRST, Modifier.weight(1f)) {
                 CarControl.setEnergyMode(context, CarControl.ENERGY_FUEL_FIRST); mode = CarControl.ENERGY_FUEL_FIRST
-            }
-            ModePill(stringResource(R.string.cc_energy_ev_max), mode == CarControl.ENERGY_EV_MAX) {
-                CarControl.setEnergyMode(context, CarControl.ENERGY_EV_MAX); mode = CarControl.ENERGY_EV_MAX
             }
         }
     }
 }
 
 @Composable
-private fun ModePill(label: String, selected: Boolean, onClick: () -> Unit) {
-    Pressable(onClick = onClick, focusedScale = 1.04f) { state ->
+private fun ModePill(
+    label: String,
+    selected: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
+    Pressable(onClick = onClick, modifier = modifier, focusedScale = 1.04f) { state ->
         val bg by animateColorAsState(
             when {
                 state.focused -> Palette.Focus
@@ -752,10 +773,15 @@ private fun ModePill(label: String, selected: Boolean, onClick: () -> Unit) {
             else -> Palette.SecondaryLabel
         }
         Box(
-            Modifier.height(38.dp).smoothBackground({ bg }, 19.dp).padding(horizontal = 16.dp),
+            Modifier.fillMaxWidth().height(38.dp).smoothBackground({ bg }, 19.dp).padding(horizontal = 8.dp),
             contentAlignment = Alignment.Center,
         ) {
-            BasicText(label, style = Type.Body.copy(color = fg), maxLines = 1)
+            BasicText(
+                label,
+                modifier = Modifier.fillMaxWidth(),
+                style = Type.Body.copy(color = fg, textAlign = TextAlign.Center),
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }
@@ -767,18 +793,32 @@ private fun RoundButton(
     label: String,
     focusRequester: FocusRequester? = null,
     modifier: Modifier = Modifier,
+    /** 开关类按钮（蓝牙、热点）当前处于"开"：图标和文字亮起来，一眼能看出状态。 */
+    active: Boolean = false,
     onClick: () -> Unit,
 ) {
     Pressable(onClick = onClick, modifier = modifier, focusRequester = focusRequester, focusedScale = 1.1f) { state ->
         val bg by animateColorAsState(if (state.focused) Palette.Focus else Palette.Fill, tween(140, easing = Motion.EaseOut), label = "round-bg")
         Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(64.dp)) {
             Box(Modifier.size(48.dp).clip(CircleShape).drawBehind { drawRect(bg) }, contentAlignment = Alignment.Center) {
-                GlyphIcon(glyph, if (state.focused) Palette.OnFocus else Palette.Label, 20.dp)
+                val tint = when {
+                    state.focused -> Palette.OnFocus
+                    active -> Palette.Label
+                    else -> Palette.SecondaryLabel
+                }
+                GlyphIcon(glyph, tint, 20.dp)
             }
             Spacer(Modifier.height(6.dp))
             BasicText(
                 label, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                style = Type.Caption.copy(color = if (state.focused) Palette.Label else Palette.SecondaryLabel, textAlign = TextAlign.Center),
+                style = Type.Caption.copy(
+                    color = when {
+                        state.focused -> Palette.Label
+                        active -> Palette.Label
+                        else -> Palette.SecondaryLabel
+                    },
+                    textAlign = TextAlign.Center,
+                ),
             )
         }
     }
