@@ -207,8 +207,10 @@ fun AppTile(
         label = "tile-lift",
     )
     val lift by liftState
+    // 车机上不要那圈焦点白框了：屏幕就在眼前，一圈白线比在电视上刺眼得多。
+    // 焦点只靠图标下面的名字和整块上抬那一点点来读，跟控制中心的按钮不是一套。
     val ringState = animateFloatAsState(
-        targetValue = if (AerialSettings.focusStyle == FocusStyle.HighContrast) 1f else 0f,
+        targetValue = 0f,
         animationSpec = tween(200, easing = Motion.EaseOut),
         label = "tile-ring",
     )
