@@ -186,6 +186,23 @@ object AerialSettings {
     val ICON_SCALES = listOf(100, 90, 80, 70)
 
     /**
+     * A card on Home with the car's own numbers (VehicleTelemetry): the battery's state of charge
+     * on the left, the four tyre pressures beside it. Off by default — on a TV nothing answers the
+     * gateway, and the card would sit there empty.
+     */
+    var vehicleHud by mutableStateOf(false); private set
+
+    /** Where that gateway listens, "host:port"; the C11 answers on 192.168.1.1:30086. */
+    var vehicleGateway by mutableStateOf("192.168.1.1:30086"); private set
+
+    /**
+     * The DIDs that answer with a tyre's pressure, front left first. Empty until one is known: the
+     * probe that came with the car reads the battery and not the tyres, so they are filled in from
+     * outside (ConfigReceiver's vehicle_tire_dids) once a read is seen to answer.
+     */
+    var vehicleTireDids by mutableStateOf<List<Int>>(emptyList()); private set
+
+    /**
      * How often "My Photos, in turn" moves to the next photo, in minutes; a day (1440) unless the
      * owner chose shorter, for a home that wants Home to be a slideshow (issue #1314).
      */
@@ -285,6 +302,9 @@ object AerialSettings {
         ccLeft = prefs.getBoolean("cc_left", false)
         homeBottomInset = prefs.getInt("home_bottom_inset", 0).takeIf { it in HOME_BOTTOM_INSETS } ?: 0
         iconScale = prefs.getInt("icon_scale", 100).takeIf { it in ICON_SCALES } ?: 100
+        vehicleHud = prefs.getBoolean("vehicle_hud", false)
+        vehicleGateway = prefs.getString("vehicle_gateway", null) ?: "192.168.1.1:30086"
+        vehicleTireDids = didsOf(prefs.getString("vehicle_tire_dids", null))
         largeClock = prefs.getBoolean("large_clock", false)
         clockHours = ClockHours.of(prefs.getString("clock_hours", null))
         homeLocked = prefs.getBoolean("home_locked", false)
@@ -402,6 +422,32 @@ object AerialSettings {
         iconScale = percent
         app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putInt("icon_scale", percent) }
     }
+
+    fun chooseVehicleHud(on: Boolean) {
+        vehicleHud = on
+        app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putBoolean("vehicle_hud", on) }
+    }
+
+    /** "host:port", or "host" for the default gateway port. */
+    fun chooseVehicleGateway(endpoint: String) {
+        val clean = endpoint.trim()
+        if (clean.isEmpty()) return
+        vehicleGateway = if (clean.contains(':')) clean else "$clean:30086"
+        app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putString("vehicle_gateway", vehicleGateway) }
+    }
+
+    /** Up to four DIDs for the tyres, front left first; empty turns the readings off. */
+    fun chooseVehicleTireDids(dids: List<Int>) {
+        vehicleTireDids = dids.take(4)
+        app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putString("vehicle_tire_dids", vehicleTireDids.joinToString(",")) }
+    }
+
+    /** "0x01F0,0x01A0" (or decimal, comma separated) as DIDs; anything unreadable is dropped. */
+    fun didsOf(text: String?): List<Int> = text.orEmpty().split(',', ';', ' ')
+        .mapNotNull { part ->
+            val t = part.trim().removePrefix("0x").removePrefix("0X")
+            if (t.isEmpty()) null else t.toIntOrNull(16)?.takeIf { it in 0..0xFFFF }
+        }
 
     fun choosePhotoMinutes(minutes: Int) {
         if (minutes !in PHOTO_MINUTES) return
