@@ -130,6 +130,18 @@ private val RowNameRoom = 50.dp
 /** Where the large clock's date sits: just under the status pill. */
 private val LargeClockTop = 80.dp
 
+/** The status pill's top and height on Home, as StatusPill draws it (HomeChrome). */
+private val PillTop = 28.dp
+private val PillHeight = 34.dp
+
+/**
+ * Where a large clock in the other corner from the pill puts its date: level with the pill, so the
+ * two read as one line across the screen rather than the clock hanging lower than the pill (the
+ * owner, whose clock sat 80 dp down at the left while the pill was at the top right). The date's
+ * capitals are centred on the pill, 19 sp of them being about 13 dp tall.
+ */
+private val LargeClockBesidePill = PillTop + (PillHeight - 13.dp) / 2f
+
 /**
  * From the large clock's top to where the shelf may start: its weather line ends some 136 dp down
  * (216 dp from the top, MiTV-MFTR0, 1.65), and a gap.
@@ -169,7 +181,7 @@ internal fun gridGap(columns: Int): Dp = when (columns) {
 internal fun restTileWidth(screenW: Dp, columns: Int): Dp = (screenW - GridMargin * 2 - gridGap(columns) * (columns - 1)) / columns
 
 /** Grid geometry for the screen at hand. On a 1080p TV this is a 960×540 dp canvas. */
-private class GridMetrics(screenW: Dp, screenH: Dp, val columns: Int, oneRow: Boolean, plateNames: Boolean, peek: Boolean, plate: Boolean, largeClock: Boolean, clockRight: Boolean, scale: Float) {
+private class GridMetrics(screenW: Dp, screenH: Dp, val columns: Int, oneRow: Boolean, plateNames: Boolean, peek: Boolean, plate: Boolean, largeClock: Boolean, clockRight: Boolean, pillLeft: Boolean, scale: Float) {
     val margin = GridMargin
     val gap = gridGap(columns)
 
@@ -210,9 +222,15 @@ private class GridMetrics(screenW: Dp, screenH: Dp, val columns: Int, oneRow: Bo
      * cap top: the clock's lines are boxed to their capitals. Two rows that do not fit under it
      * (four a row with every name) take it up beside the pill, at the left.
      */
-    val clockY = if (oneRow || !largeClock) LargeClockTop else
-        (twoRowFit - (if (plate) PlatePadV else 0.dp) - LargeClockHeight)
+    val clockY = when {
+        !largeClock -> LargeClockTop
+        // The pill in the other corner: the date goes level with it, across the screen.
+        clockRight != pillLeft -> LargeClockBesidePill
+        oneRow -> LargeClockTop
+        // The same corner: the clock hangs under the pill, or up beside it when two rows need the room.
+        else -> (twoRowFit - (if (plate) PlatePadV else 0.dp) - LargeClockHeight)
             .coerceIn(if (clockRight) LargeClockTop else LargeClockTopMin, LargeClockTop)
+    }
 
     /** The highest two rows may start: under the large clock's weather line. What does not fit lifts in on the second row ([shelfLift]). */
     private val twoRowFloor = if (largeClock) clockY + LargeClockHeight + if (plate) PlatePadV else 0.dp else 0.dp
@@ -571,13 +589,15 @@ fun HomeScreen(
         val hasPlate = AerialSettings.homePlate
         val largeClock = AerialSettings.largeClock
         val clockRightNow = AerialSettings.clockRight
+        // Control Center's corner is the pill's; the small clock and the large one go to the other.
+        val ccLeftNow = AerialSettings.ccLeft
         // A screen that draws its own bar over Aerial (a car head unit's climate strip): the grid
         // is laid out on a canvas that stops above it, as if the screen were that much shorter, so
         // the names under the top row clear it.
         val bottomInset = AerialSettings.homeBottomInset.dp
         val tileScale = AerialSettings.tileScale
-        val metrics = remember(maxWidth, maxHeight, columns, oneRow, plateNames, peek, hasPlate, largeClock, clockRightNow, bottomInset, tileScale) {
-            GridMetrics(maxWidth, maxHeight - bottomInset, columns, oneRow, plateNames, peek, hasPlate, largeClock, clockRightNow, tileScale)
+        val metrics = remember(maxWidth, maxHeight, columns, oneRow, plateNames, peek, hasPlate, largeClock, clockRightNow, ccLeftNow, bottomInset, tileScale) {
+            GridMetrics(maxWidth, maxHeight - bottomInset, columns, oneRow, plateNames, peek, hasPlate, largeClock, clockRightNow, ccLeftNow, tileScale)
         }
         val collapsePx = with(density) { metrics.collapse.toPx() }
 
