@@ -30,6 +30,8 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -183,7 +185,7 @@ fun ControlCenter(
         // against about 26 ms on the second opening (Xiaomi MiTV-MFTR0, release build). Drawn once
         // at 1% while Home is idle, without focus, the first opening is like the second.
         if (warm && !visible) {
-            Column(Modifier.graphicsLayer { alpha = 0.01f }.width(300.dp).liquidGlass(24.dp).padding(16.dp)) {
+            Column(Modifier.graphicsLayer { alpha = 0.01f }.width(CcWidth).liquidGlass(24.dp).padding(16.dp)) {
                 MainPage(vm, now, takeFocus = false, poll = false, onOpen = onOpen, onStartScreensaver = onStartScreensaver)
             }
         }
@@ -195,7 +197,7 @@ fun ControlCenter(
         ) {
             Column(
                 Modifier
-                    .width(300.dp)
+                    .width(CcWidth)
                     .consumeTaps()
                     .liquidGlass(24.dp, seeThroughFilm = onShelf),
             ) {
@@ -352,10 +354,9 @@ private fun MainPage(
         EnergyModeRow(context)
 
         Spacer(Modifier.height(12.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            // 蓝牙、网络、热点都是点一下开、再点一下关：车机上跳设置页太绕，而且盖住整屏。
-            // 关着是灰的，开着才亮成白色，并带上连着的设备名 / Wi-Fi 名。设置按钮去掉了。
-            // 车机固件答不了（返回 null/false）才退回原来的设置页。
+        // 蓝牙、网络、热点都是点一下开、再点一下关：车机上跳设置页太绕，而且盖住整屏。
+        // 开着是实心白、关着是灰，同一屏可以同时亮好几个；下面一行小字带连接名称。
+        // 一排四个、最多两排，再多就按住往左右滑。车机固件答不了才退回原来的设置页。
             var bluetooth by remember { mutableStateOf(SystemProbe.bluetoothOn(context)) }
             var bluetoothName by remember { mutableStateOf(SystemProbe.bluetoothDeviceName(context)) }
             var wifi by remember { mutableStateOf(SystemProbe.wifiOn(context)) }
@@ -371,84 +372,103 @@ private fun MainPage(
                     hotspot = SystemProbe.hotspotOn(context)
                 }
             }
-            if (noSources) {
-                RoundButton(
-                    Glyph.Bluetooth, stringResource(R.string.cc_bluetooth),
-                    active = bluetooth,
-                    subtitle = bluetoothName.takeIf { bluetooth },
-                    focusRequester = first,
-                    modifier = Modifier.onFocusChanged { if (it.isFocused) cameFrom = first },
-                ) {
-                    vm.whenUnlocked {
-                        val want = !bluetooth
-                        if (SystemProbe.setBluetoothOn(context, want) == true) {
-                            // 射频开关是异步的，回读会晚一两秒还报旧值，所以先按目标亮起来，等轮询纠正。
-                            bluetooth = want
-                        } else {
-                            val pages = SystemProbe.bluetoothSettingsIntents(context)
-                            LaunchFallback.arm(pages.drop(1))
-                            onOpen(pages.first())
+            val notConnected = stringResource(R.string.cc_not_connected)
+            val bluetoothSub = if (bluetooth) bluetoothName ?: notConnected else null
+            val networkSub = if (!wifi) null
+            else vm.network.name?.takeIf { vm.network.kind == NetKind.Wifi } ?: notConnected
+            // 一排四个、最多两排；再多（以后加别的车控开关）就把这一块按住往左右滑。
+            val actions = buildList<@Composable () -> Unit> {
+                if (noSources) {
+                    add {
+                        RoundButton(
+                            Glyph.Bluetooth, stringResource(R.string.cc_bluetooth),
+                            active = bluetooth,
+                            subtitle = bluetoothSub,
+                            focusRequester = first,
+                            modifier = Modifier.onFocusChanged { if (it.isFocused) cameFrom = first },
+                        ) {
+                            vm.whenUnlocked {
+                                val want = !bluetooth
+                                if (SystemProbe.setBluetoothOn(context, want) == true) {
+                                    // 射频开关是异步的，回读会晚一两秒还报旧值，先按目标亮起来，等轮询纠正。
+                                    bluetooth = want
+                                } else {
+                                    val pages = SystemProbe.bluetoothSettingsIntents(context)
+                                    LaunchFallback.arm(pages.drop(1))
+                                    onOpen(pages.first())
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    add {
+                        RoundButton(
+                            Glyph.Input, stringResource(R.string.cc_inputs),
+                            focusRequester = first,
+                            modifier = Modifier.onFocusChanged { if (it.isFocused) cameFrom = first },
+                        ) {
+                            // TCL lists no inputs to Android; its own input panel is the next best thing.
+                            vm.overlay = if (vm.sources.isEmpty() && SystemProbe.openInputPicker(context)) Overlay.None
+                            else Overlay.ControlCenter(CcPage.Inputs)
                         }
                     }
                 }
-            } else {
-                RoundButton(
-                    Glyph.Input, stringResource(R.string.cc_inputs),
-                    focusRequester = first,
-                    modifier = Modifier.onFocusChanged { if (it.isFocused) cameFrom = first },
-                ) {
-                    // TCL lists no inputs to Android; its own input panel is the next best thing.
-                    vm.overlay = if (vm.sources.isEmpty() && SystemProbe.openInputPicker(context)) Overlay.None
-                    else Overlay.ControlCenter(CcPage.Inputs)
-                }
-            }
-            RoundButton(
-                when (vm.network.kind) { NetKind.Ethernet -> Glyph.Ethernet; NetKind.Offline -> Glyph.Offline; else -> Glyph.Wifi },
-                stringResource(R.string.cc_network),
-                active = wifi,
-                subtitle = vm.network.name?.takeIf { wifi && vm.network.kind == NetKind.Wifi },
-                focusRequester = networkFocus,
-                modifier = Modifier.onFocusChanged { if (it.isFocused) cameFrom = networkFocus },
-            ) {
-                vm.whenUnlocked {
-                    val want = !wifi
-                    if (SystemProbe.setWifiOn(context, want) == true) {
-                        wifi = want
-                    } else {
-                        val pages = SystemProbe.networkSettingsIntents(context, ethernet = vm.network.kind == NetKind.Ethernet)
-                        LaunchFallback.arm(pages.drop(1))
-                        onOpen(pages.first())
-                    }
-                }
-            }
-            if (noSources) {
-                RoundButton(
-                    Glyph.Hotspot, stringResource(R.string.cc_hotspot),
-                    active = hotspot == true,
-                    focusRequester = hotspotFocus,
-                    modifier = Modifier.onFocusChanged { if (it.isFocused) cameFrom = hotspotFocus },
-                ) {
-                    vm.whenUnlocked {
-                        val want = hotspot != true
-                        if (SystemProbe.setHotspotOn(context, want) == true) {
-                            hotspot = want
-                        } else {
-                            val pages = SystemProbe.hotspotSettingsIntents(context)
-                            LaunchFallback.arm(pages.drop(1))
-                            onOpen(pages.first())
+                add {
+                    RoundButton(
+                        when (vm.network.kind) { NetKind.Ethernet -> Glyph.Ethernet; NetKind.Offline -> Glyph.Offline; else -> Glyph.Wifi },
+                        stringResource(R.string.cc_network),
+                        active = wifi,
+                        subtitle = networkSub,
+                        focusRequester = networkFocus,
+                        modifier = Modifier.onFocusChanged { if (it.isFocused) cameFrom = networkFocus },
+                    ) {
+                        vm.whenUnlocked {
+                            val want = !wifi
+                            if (SystemProbe.setWifiOn(context, want) == true) {
+                                wifi = want
+                            } else {
+                                val pages = SystemProbe.networkSettingsIntents(context, ethernet = vm.network.kind == NetKind.Ethernet)
+                                LaunchFallback.arm(pages.drop(1))
+                                onOpen(pages.first())
+                            }
                         }
                     }
                 }
+                if (noSources) {
+                    add {
+                        RoundButton(
+                            Glyph.Hotspot, stringResource(R.string.cc_hotspot),
+                            active = hotspot == true,
+                            focusRequester = hotspotFocus,
+                            modifier = Modifier.onFocusChanged { if (it.isFocused) cameFrom = hotspotFocus },
+                        ) {
+                            vm.whenUnlocked {
+                                val want = hotspot != true
+                                if (SystemProbe.setHotspotOn(context, want) == true) {
+                                    hotspot = want
+                                } else {
+                                    val pages = SystemProbe.hotspotSettingsIntents(context)
+                                    LaunchFallback.arm(pages.drop(1))
+                                    onOpen(pages.first())
+                                }
+                            }
+                        }
+                    }
+                }
+                // 车控：车机面板上那几个常用开关，走车控 App 自己的语音广播通道（见 CarControl）。
+                add { RoundButton(Glyph.Sun, stringResource(R.string.cc_car_low_beam)) { CarControl.lowBeam(context) } }
+                add { RoundButton(Glyph.Antenna, stringResource(R.string.cc_car_position_light)) { CarControl.positionLight(context) } }
+                add { RoundButton(Glyph.Bag, stringResource(R.string.cc_car_fuel_cap)) { CarControl.unlockFuelCap(context) } }
             }
-        }
-
-        Spacer(Modifier.height(14.dp))
-        // 车控：车机面板上那几个常用开关，走车控 App 自己的语音广播通道（见 CarControl）。
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
-            RoundButton(Glyph.Sun, stringResource(R.string.cc_car_low_beam)) { CarControl.lowBeam(context) }
-            RoundButton(Glyph.Antenna, stringResource(R.string.cc_car_position_light)) { CarControl.positionLight(context) }
-            RoundButton(Glyph.Bag, stringResource(R.string.cc_car_fuel_cap)) { CarControl.unlockFuelCap(context) }
-        }
+            Column {
+                val rows = (actions.size + 2) / 3
+                for (row in 0 until rows) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        for (i in row * 3 until minOf((row + 1) * 3, actions.size)) actions[i]()
+                    }
+                    if (row < rows - 1) Spacer(Modifier.height(10.dp))
+                }
+            }
 
         Spacer(Modifier.height(12.dp))
         // The screensaver, one press from here: its picture and timing live in Personalize, and
@@ -805,6 +825,9 @@ private fun ModePill(
 /** 开关类按钮「关」时的颜色：实实在在的灰，别拿 60% 白去糊，糊在亮壁纸上还是像开着。 */
 private val OffTint = Color(0xFF9A9AA2)
 
+/** 控制中心面板宽度。300dp 里一排三个按钮刚好，四个右边会被裁掉；车机 1920 宽，360dp 只占三分之一。 */
+private val CcWidth = 360.dp
+
 /** A round Control Center button: frosted at rest, white when focused. */
 @Composable
 private fun RoundButton(
@@ -819,12 +842,17 @@ private fun RoundButton(
     onClick: () -> Unit,
 ) {
     Pressable(onClick = onClick, modifier = modifier, focusRequester = focusRequester, focusedScale = 1.1f) { state ->
-        val bg by animateColorAsState(if (state.focused) Palette.Focus else Palette.Fill, tween(140, easing = Motion.EaseOut), label = "round-bg")
-        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(if (subtitle == null) 64.dp else 78.dp)) {
-            Box(Modifier.size(48.dp).clip(CircleShape).drawBehind { drawRect(bg) }, contentAlignment = Alignment.Center) {
+        // 开着（或者正被选中）就画成实心白圆，跟选中态一样亮：几个开关同时开着，就同时亮几个。
+        val lit = state.focused || active == true
+        val bg by animateColorAsState(if (lit) Palette.Focus else Palette.Fill, tween(140, easing = Motion.EaseOut), label = "round-bg")
+        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(70.dp)) {
+            Box(
+                Modifier.size(48.dp).clip(CircleShape).drawBehind { drawRect(bg) }
+                    .then(if (state.focused) Modifier.border(2.dp, Palette.OnFocus.copy(alpha = 0.28f), CircleShape) else Modifier),
+                contentAlignment = Alignment.Center,
+            ) {
                 val tint = when {
-                    state.focused -> Palette.OnFocus
-                    active == true -> Palette.Label
+                    lit -> Palette.OnFocus
                     active == false -> OffTint
                     else -> Palette.Label
                 }
@@ -847,7 +875,7 @@ private fun RoundButton(
                 BasicText(
                     it, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     style = Type.Caption.copy(
-                        color = Palette.SecondaryLabel, fontSize = 9.sp, textAlign = TextAlign.Center,
+                        color = Palette.SecondaryLabel, fontSize = 10.sp, textAlign = TextAlign.Center,
                     ),
                 )
             }

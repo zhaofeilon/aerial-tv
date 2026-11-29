@@ -506,12 +506,22 @@ object SystemProbe {
         val manager = context.getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager ?: return null
         val adapter = manager.adapter ?: return null
         if (!runCatching { adapter.isEnabled }.getOrDefault(false)) return null
-        for (profile in intArrayOf(BluetoothProfile.HEADSET, BluetoothProfile.A2DP, BluetoothProfile.GATT)) {
+        // 车机是"声源/免提"那一侧：手机走 A2DP_SINK(11)、HEADSET_CLIENT(16)、PBAP_CLIENT(17)，
+        // 只问 A2DP/HEADSET 这两个手机侧的 profile 会一直拿到空列表。
+        val profiles = intArrayOf(
+            BluetoothProfile.HEADSET, BluetoothProfile.A2DP, BluetoothProfile.GATT,
+            11, 16, 17,
+        )
+        for (profile in profiles) {
             val device = runCatching { manager.getConnectedDevices(profile).firstOrNull() }.getOrNull() ?: continue
             val name = runCatching { device.name }.getOrNull()
             if (!name.isNullOrBlank()) return name
         }
-        return null
+        // 这个固件的 getConnectedDevices 对各 profile 都回空表（车机是 sink 侧，profile 号对不上），
+        // 退一步用已配对设备的名字：车上通常只配了一台手机。
+        return runCatching {
+            adapter.bondedDevices?.mapNotNull { it.name?.takeIf(String::isNotBlank) }?.firstOrNull()
+        }.getOrNull()
     }
 
     /** Wi-Fi 开没开。跟"连没连上网络"是两件事，控制中心的网络按钮亮不亮看这个。 */
@@ -574,6 +584,10 @@ object SystemProbe {
         }.getOrNull() ?: return null
         fun attempt(arg: Any?): Boolean? = runCatching { method.invoke(wifi, arg, on) as Boolean }.getOrNull()
         attempt(null)?.let { if (it) return true }
+        val realConfig = runCatching {
+            WifiManager::class.java.getMethod("getWifiApConfiguration").apply { isAccessible = true }.invoke(wifi)
+        }.getOrNull()
+        attempt(realConfig)?.let { if (it) return true }
         val config = runCatching { configClass.getDeclaredConstructor().newInstance() }.getOrNull()
         return attempt(config) ?: false
     }
