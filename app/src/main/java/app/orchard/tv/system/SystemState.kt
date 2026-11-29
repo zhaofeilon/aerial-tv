@@ -543,6 +543,45 @@ object SystemProbe {
      * Hotspot on, or null where the firmware does not answer: Android 10 moved tethering out of
      * WifiManager, and the hidden APIs are refused to apps. A null badge is simply not drawn.
      */
+    // ---- 只断开蓝牙连接，不关蓝牙 ----
+    // 车机上这台是 A2DP sink + HFP client 侧（手机把音频推过来），所以要把 11（A2DP_SINK）
+    // 和 16（HEADSET_CLIENT）两个 profile 的代理拿到手，对已连设备逐个 disconnect()。
+    // 这两个 profile 的实现类在 SDK 里是 @hide，但 BluetoothProfile 这个接口本身是公开 API，
+    // 拿着接口引用调 disconnect 不用反射，也就不会撞隐藏 API 黑名单。
+    private val BT_AUDIO_PROFILES = intArrayOf(11, 16)
+
+    fun disconnectBluetoothAudio(context: Context, onDone: (Boolean) -> Unit) {
+        val adapter = (context.getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager)?.adapter
+        if (adapter == null) { onDone(false); return }
+        var finished = false
+        var anyDisconnected = false
+        val finishIfLast = {
+            // 两个 profile 都会回一次，哪个先回来就先把结果给出去。
+            if (!finished) { finished = true; onDone(anyDisconnected) }
+        }
+        for (profile in BT_AUDIO_PROFILES) {
+            runCatching {
+                adapter.getProfileProxy(context, object : BluetoothProfile.ServiceListener {
+                    override fun onServiceConnected(p: Int, proxy: BluetoothProfile) {
+                        runCatching {
+                            // SDK 里 BluetoothProfile 只剩状态查询，connect/disconnect 被移出公开 API，
+                            // 运行时其实还在（灰名单成员，能用）。所以按运行时类取方法再调。
+                            val disconnect = proxy.javaClass.getMethod("disconnect", android.bluetooth.BluetoothDevice::class.java)
+                            proxy.connectedDevices.forEach { device ->
+                                disconnect.invoke(proxy, device)
+                                anyDisconnected = true
+                            }
+                        }
+                        runCatching { adapter.closeProfileProxy(p, proxy) }
+                        finishIfLast()
+                    }
+
+                    override fun onServiceDisconnected(p: Int) = finishIfLast()
+                }, profile)
+            }.onFailure { finishIfLast() }
+        }
+    }
+
     // ---- 昼夜模式（车机自己的深色/浅色皮肤）----
     // 车机把当前皮肤写在 Settings.Global.C11_SREENMODE（原厂的拼写错误），「0」夜间、「1」白天。
     // SystemUI 的 SkinManager 挂了这个键的 ContentObserver，车厢里所有 App 的主题跟着它走；

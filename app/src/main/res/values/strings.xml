@@ -87,6 +87,7 @@
     <string name="cc_mirror_fold">Mirrors</string>
     <string name="cc_mirror_unfold">Unfold Mirrors</string>
     <string name="cc_lights_off">Lights Off</string>
+    <string name="cc_bt_disconnect">BT Off Link</string>
     <string name="cc_night_dark">Night</string>
     <string name="cc_night_light">Day</string>
     <string name="wp_title">Personalize</string>

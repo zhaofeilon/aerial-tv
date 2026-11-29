@@ -86,6 +86,7 @@
     <string name="cc_mirror_fold">后视镜折叠</string>
     <string name="cc_mirror_unfold">后视镜展开</string>
     <string name="cc_lights_off">关闭灯光</string>
+    <string name="cc_bt_disconnect">断开蓝牙</string>
     <string name="cc_night_dark">夜间</string>
     <string name="cc_night_light">白天</string>
     <string name="wp_title">个性化</string>

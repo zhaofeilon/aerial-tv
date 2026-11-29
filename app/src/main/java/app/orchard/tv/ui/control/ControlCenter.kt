@@ -147,6 +147,7 @@ fun ControlCenter(
     /** Home's screensaver, started from the panel: its picture is in Personalize, a few presses away. */
     onStartScreensaver: () -> Unit = {},
 ) {
+    val context = LocalContext.current
     BackHandler(enabled = visible) {
         when (page) {
             CcPage.Main -> onClose()
@@ -187,6 +188,18 @@ fun ControlCenter(
         if (warm && !visible) {
             Column(Modifier.graphicsLayer { alpha = 0.01f }.width(CcWidth).liquidGlass(24.dp).padding(16.dp)) {
                 MainPage(vm, now, takeFocus = false, poll = false, onOpen = onOpen, onStartScreensaver = onStartScreensaver)
+            }
+        }
+        // 只断连、不关蓝牙的那个钮贴在面板外侧，不放面板里：面板里是九宫格，塞进去会破坏三列对齐。
+        if (visible) {
+            Box(
+                Modifier.padding(top = 26.dp).let {
+                    if (ccLeft) it.padding(start = CcWidth + 12.dp) else it.padding(end = CcWidth + 12.dp)
+                },
+            ) {
+                RoundButton(Glyph.Bluetooth, stringResource(R.string.cc_bt_disconnect)) {
+                    SystemProbe.disconnectBluetoothAudio(context) { }
+                }
             }
         }
         AnimatedVisibility(
