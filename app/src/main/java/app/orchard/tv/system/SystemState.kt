@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothManager
+import android.bluetooth.BluetoothProfile
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.media.AudioManager
@@ -485,8 +486,48 @@ object SystemProbe {
      * Bluetooth on, for the badge beside Wi-Fi. Settings.Global needs no BLUETOOTH permission, so
      * this works on Android 12 too, where BluetoothAdapter.isEnabled would ask for BLUETOOTH_CONNECT.
      */
-    fun bluetoothOn(context: Context): Boolean =
-        runCatching { Settings.Global.getInt(context.contentResolver, Settings.Global.BLUETOOTH_ON, 0) == 1 }.getOrDefault(false)
+    fun bluetoothOn(context: Context): Boolean {
+        // 先问适配器：Settings.Global 那个键在有的固件上要一两秒才回写，按钮会慢半拍。
+        if (Build.VERSION.SDK_INT < 31) {
+            val adapter = (context.getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager)?.adapter
+                ?: BluetoothAdapter.getDefaultAdapter()
+            runCatching { adapter?.isEnabled }.getOrNull()?.let { return it }
+        }
+        return runCatching { Settings.Global.getInt(context.contentResolver, Settings.Global.BLUETOOTH_ON, 0) == 1 }.getOrDefault(false)
+    }
+
+    /**
+     * 连着的蓝牙设备的名字，给控制中心的蓝牙按钮当副标题。车机上通常是手机：先看耳机（通话）、
+     * 再看音频（A2DP）、最后看 GATT。没连东西返回 null，那行字就不画；名字本身也要 BLUETOOTH
+     * 权限，12 起换成运行时权限，所以那里直接不试。
+     */
+    fun bluetoothDeviceName(context: Context): String? {
+        if (Build.VERSION.SDK_INT >= 31) return null
+        val manager = context.getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager ?: return null
+        val adapter = manager.adapter ?: return null
+        if (!runCatching { adapter.isEnabled }.getOrDefault(false)) return null
+        for (profile in intArrayOf(BluetoothProfile.HEADSET, BluetoothProfile.A2DP, BluetoothProfile.GATT)) {
+            val device = runCatching { manager.getConnectedDevices(profile).firstOrNull() }.getOrNull() ?: continue
+            val name = runCatching { device.name }.getOrNull()
+            if (!name.isNullOrBlank()) return name
+        }
+        return null
+    }
+
+    /** Wi-Fi 开没开。跟"连没连上网络"是两件事，控制中心的网络按钮亮不亮看这个。 */
+    fun wifiOn(context: Context): Boolean {
+        val wifi = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager ?: return false
+        return runCatching { wifi.isWifiEnabled }.getOrDefault(false)
+    }
+
+    /**
+     * Wi-Fi 直接开关，点一下开、再点一下关，不跳设置页。CHANGE_WIFI_STATE 是普通权限，装包即授予。
+     * null 表示这次没做成，调用方退回原来的网络设置页。
+     */
+    fun setWifiOn(context: Context, on: Boolean): Boolean? {
+        val wifi = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager ?: return null
+        return runCatching { wifi.isWifiEnabled = on; true }.getOrNull()
+    }
 
     /**
      * Hotspot on, or null where the firmware does not answer: Android 10 moved tethering out of

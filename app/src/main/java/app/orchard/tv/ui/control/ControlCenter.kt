@@ -354,20 +354,35 @@ private fun MainPage(
 
         Spacer(Modifier.height(12.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            // 蓝牙、热点、网络都是点一下开、再点一下关：车机上跳设置页太绕，而且盖住整屏。
+            // 开着的按钮亮成白色，还带上连着的设备名 / Wi-Fi 名；关着的按钮灰下去。
+            // 车机固件答不了（返回 null/false）才退回原来的设置页。
+            var bluetooth by remember { mutableStateOf(SystemProbe.bluetoothOn(context)) }
+            var bluetoothName by remember { mutableStateOf(SystemProbe.bluetoothDeviceName(context)) }
+            var wifi by remember { mutableStateOf(SystemProbe.wifiOn(context)) }
+            var hotspot by remember { mutableStateOf(SystemProbe.hotspotOn(context)) }
+            // 面板开着时轻量轮询：刚连上的手机、刚起来的热点、刚连上的 Wi-Fi，名字都晚一两秒才出。
+            LaunchedEffect(Unit) {
+                while (true) {
+                    delay(2500)
+                    bluetooth = SystemProbe.bluetoothOn(context)
+                    bluetoothName = SystemProbe.bluetoothDeviceName(context)
+                    wifi = SystemProbe.wifiOn(context)
+                    hotspot = SystemProbe.hotspotOn(context)
+                }
+            }
             if (noSources) {
-                // 蓝牙、热点都是点一下开、再点一下关：车机上跳系统设置页太绕，而且盖住整屏。
-                // 车机固件答不了（返回 null）才退回原来的设置页。
-                var bluetooth by remember { mutableStateOf(SystemProbe.bluetoothOn(context)) }
-                var hotspot by remember { mutableStateOf(SystemProbe.hotspotOn(context)) }
                 RoundButton(
                     Glyph.Bluetooth, stringResource(R.string.cc_bluetooth),
                     active = bluetooth,
+                    subtitle = bluetoothName.takeIf { bluetooth },
                     focusRequester = first,
                     modifier = Modifier.onFocusChanged { if (it.isFocused) cameFrom = first },
                 ) {
                     vm.whenUnlocked {
                         if (SystemProbe.setBluetoothOn(context, !bluetooth) == true) {
                             bluetooth = SystemProbe.bluetoothOn(context)
+                            bluetoothName = SystemProbe.bluetoothDeviceName(context)
                         } else {
                             val pages = SystemProbe.bluetoothSettingsIntents(context)
                             LaunchFallback.arm(pages.drop(1))
@@ -405,13 +420,19 @@ private fun MainPage(
             RoundButton(
                 when (vm.network.kind) { NetKind.Ethernet -> Glyph.Ethernet; NetKind.Offline -> Glyph.Offline; else -> Glyph.Wifi },
                 stringResource(R.string.cc_network),
+                active = wifi,
+                subtitle = vm.network.name?.takeIf { wifi && vm.network.kind == NetKind.Wifi },
                 focusRequester = networkFocus,
                 modifier = Modifier.onFocusChanged { if (it.isFocused) cameFrom = networkFocus },
             ) {
                 vm.whenUnlocked {
-                    val pages = SystemProbe.networkSettingsIntents(context, ethernet = vm.network.kind == NetKind.Ethernet)
-                    LaunchFallback.arm(pages.drop(1))
-                    onOpen(pages.first())
+                    if (SystemProbe.setWifiOn(context, !wifi) == true) {
+                        wifi = SystemProbe.wifiOn(context)
+                    } else {
+                        val pages = SystemProbe.networkSettingsIntents(context, ethernet = vm.network.kind == NetKind.Ethernet)
+                        LaunchFallback.arm(pages.drop(1))
+                        onOpen(pages.first())
+                    }
                 }
             }
             RoundButton(
@@ -793,13 +814,15 @@ private fun RoundButton(
     label: String,
     focusRequester: FocusRequester? = null,
     modifier: Modifier = Modifier,
-    /** 开关类按钮（蓝牙、热点）当前处于"开"：图标和文字亮起来，一眼能看出状态。 */
+    /** 开关类按钮（蓝牙、热点、网络）现在处于"开"：图标和文字亮成白色，关着时是灰色。 */
     active: Boolean = false,
+    /** 开着时按钮下面那行小字：连着的蓝牙设备名、连着的 Wi-Fi 名。 */
+    subtitle: String? = null,
     onClick: () -> Unit,
 ) {
     Pressable(onClick = onClick, modifier = modifier, focusRequester = focusRequester, focusedScale = 1.1f) { state ->
         val bg by animateColorAsState(if (state.focused) Palette.Focus else Palette.Fill, tween(140, easing = Motion.EaseOut), label = "round-bg")
-        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(64.dp)) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(if (subtitle == null) 64.dp else 78.dp)) {
             Box(Modifier.size(48.dp).clip(CircleShape).drawBehind { drawRect(bg) }, contentAlignment = Alignment.Center) {
                 val tint = when {
                     state.focused -> Palette.OnFocus
@@ -812,14 +835,18 @@ private fun RoundButton(
             BasicText(
                 label, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 style = Type.Caption.copy(
-                    color = when {
-                        state.focused -> Palette.Label
-                        active -> Palette.Label
-                        else -> Palette.SecondaryLabel
-                    },
+                    color = if (state.focused || active) Palette.Label else Palette.SecondaryLabel,
                     textAlign = TextAlign.Center,
                 ),
             )
+            subtitle?.let {
+                BasicText(
+                    it, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    style = Type.Caption.copy(
+                        color = Palette.SecondaryLabel, fontSize = 9.sp, textAlign = TextAlign.Center,
+                    ),
+                )
+            }
         }
     }
 }
