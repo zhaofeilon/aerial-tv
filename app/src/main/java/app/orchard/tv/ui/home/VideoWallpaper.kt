@@ -197,6 +197,15 @@ fun VideoWallpaper(
                 override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
                     val id = mediaItem?.mediaId ?: return
                     filmShapes[id]?.let { shape = it; videoScalingMode = scalingFor(it) }
+                    // A new film shows black on the video plane until its first frame decodes, and a
+                    // 4K one takes about a second: the picture goes back in front of the film, and
+                    // the film fades in over it once a frame is in (onRenderedFirstFrame, shown).
+                    // Not on the playlist's first film: nothing shows yet.
+                    if (reason != Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED) {
+                        rendered = false
+                        showing = false
+                        scope.launch { cover.animateTo(0f, tween(220, easing = Motion.EaseOut)) }
+                    }
                     if (copyGlassPossible || reason == Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED) return
                     scope.launch {
                         val poster = withContext(Dispatchers.IO) { Wallpapers.videoPoster(id, Wallpapers.screenW, Wallpapers.screenH) } ?: return@launch
