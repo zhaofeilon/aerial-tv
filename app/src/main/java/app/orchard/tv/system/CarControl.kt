@@ -41,6 +41,10 @@ object CarControl {
     private const val CODE_POSITION_LIGHT = "CARLIGHT_SHEKUODENG"
     private const val CODE_FUEL_CAP = "FUEL_TANK_CAP"
 
+    // 后视镜折叠：车机上实测 state 固定 0，点一次折、再点一次展开（车自己知道当前状态）。
+    // 车控收到后下发 eventid 1308 / 1309。
+    private const val CODE_MIRROR_FOLD = "REARVIEW_MIRROR"
+
     /** 当前能源模式的面板档位值（0 / 1 / 3），读不到时返回 -1。 */
     fun energyMode(context: Context): Int =
         runCatching { Settings.Global.getInt(context.contentResolver, KEY_ENERGY_MODE, -1) }
@@ -59,6 +63,9 @@ object CarControl {
     fun lowBeam(context: Context, on: Boolean = true) = send(context, CODE_LOW_BEAM, if (on) 1 else 0)
 
     fun positionLight(context: Context) = send(context, CODE_POSITION_LIGHT, 1)
+
+    /** 折起/展开外后视镜，来回切。 */
+    fun foldMirrors(context: Context) = send(context, CODE_MIRROR_FOLD, 0)
 
     /** 解锁油箱盖：车机上实测会下发 1224。 */
     fun unlockFuelCap(context: Context) = send(context, CODE_FUEL_CAP, 1)
