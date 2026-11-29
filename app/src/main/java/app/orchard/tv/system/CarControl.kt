@@ -65,11 +65,20 @@ object CarControl {
     fun positionLight(context: Context) = send(context, CODE_POSITION_LIGHT, 1)
 
     /**
+     * 灯光全关。实测近光灯指令的 state=0 就是「全关」：车控收到后一次置四位
+     * 1001=1（总开关关）+ 1002/1003=0（示廓、近光），跟面板上那个「灯光关闭」完全一样。
+     */
+    fun lightsOff(context: Context) = send(context, CODE_LOW_BEAM, 0)
+
+    /**
      * 当前后视镜是不是折着。车机不镜像这个状态（Settings.Global 里没有对应键），
      * 只能按我们自己发出去的指令记：进程一起就是展开的（车子上电本来也会自动展开）。
      */
     @Volatile
     private var mirrorsFolded = false
+
+    /** 后视镜现在是折着的吗（只记我们自己发过什么，见上）。 */
+    fun mirrorsFolded(): Boolean = mirrorsFolded
 
     /** 折起/展开外后视镜，来回切。 */
     fun toggleMirrors(context: Context) {

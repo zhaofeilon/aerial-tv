@@ -364,6 +364,7 @@ private fun MainPage(
             var wifi by remember { mutableStateOf(SystemProbe.wifiOn(context)) }
             var hotspot by remember { mutableStateOf(SystemProbe.hotspotOn(context)) }
             var nightTheme by remember { mutableStateOf(SystemProbe.screenThemeDark(context)) }
+            var mirrorsFolded by remember { mutableStateOf(CarControl.mirrorsFolded()) }
             // 每次打开这个面板都重读一遍，之后每 2.5 秒对一次：连上的手机、刚起来的热点、
             // 刚连上的 Wi-Fi，名字和状态都晚一两秒才出。
             LaunchedEffect(Unit) {
@@ -466,12 +467,26 @@ private fun MainPage(
                 // 车控：车机面板上那几个常用开关，走车控 App 自己的语音广播通道（见 CarControl）。
                 add { RoundButton(Glyph.Sun, stringResource(R.string.cc_car_low_beam)) { CarControl.lowBeam(context) } }
                 add { RoundButton(Glyph.Antenna, stringResource(R.string.cc_car_position_light)) { CarControl.positionLight(context) } }
+                add { RoundButton(Glyph.Power, stringResource(R.string.cc_lights_off)) { CarControl.lightsOff(context) } }
                 add { RoundButton(Glyph.Bag, stringResource(R.string.cc_car_fuel_cap)) { CarControl.unlockFuelCap(context) } }
                 add {
-                    RoundButton(Glyph.Refresh, stringResource(R.string.cc_mirror_fold)) { CarControl.toggleMirrors(context) }
+                    // 标题和亮不亮都跟状态走：折着写「后视镜折叠」并亮白圈，展开着写「后视镜展开」不亮。
+                    RoundButton(
+                        Glyph.Refresh,
+                        stringResource(if (mirrorsFolded) R.string.cc_mirror_fold else R.string.cc_mirror_unfold),
+                        active = mirrorsFolded,
+                    ) {
+                        CarControl.toggleMirrors(context)
+                        mirrorsFolded = CarControl.mirrorsFolded()
+                    }
                 }
                 add {
-                    RoundButton(Glyph.Moon, stringResource(R.string.cc_night_mode), active = nightTheme) {
+                    // 夜间亮月亮加白圈，白天亮太阳不亮；标题就是当下的模式。
+                    RoundButton(
+                        if (nightTheme) Glyph.Moon else Glyph.Sun,
+                        stringResource(if (nightTheme) R.string.cc_night_dark else R.string.cc_night_light),
+                        active = nightTheme,
+                    ) {
                         val dark = !nightTheme
                         if (SystemProbe.setScreenThemeDark(context, dark)) nightTheme = dark
                     }
