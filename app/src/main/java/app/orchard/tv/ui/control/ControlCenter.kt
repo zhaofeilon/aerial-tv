@@ -293,7 +293,6 @@ private fun MainPage(
     val first = remember { FocusRequester() }
     val personalizeFocus = remember { FocusRequester() }
     val networkFocus = remember { FocusRequester() }
-    val settingsFocus = remember { FocusRequester() }
     val hotspotFocus = remember { FocusRequester() }
     // A tablet (or an input-less box) has no source to switch to, and Android lists no input for it.
     // Its row carries Bluetooth and the hotspot instead, the radios such a device does have. Read
@@ -354,14 +353,15 @@ private fun MainPage(
 
         Spacer(Modifier.height(12.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            // 蓝牙、热点、网络都是点一下开、再点一下关：车机上跳设置页太绕，而且盖住整屏。
-            // 开着的按钮亮成白色，还带上连着的设备名 / Wi-Fi 名；关着的按钮灰下去。
+            // 蓝牙、网络、热点都是点一下开、再点一下关：车机上跳设置页太绕，而且盖住整屏。
+            // 关着是灰的，开着才亮成白色，并带上连着的设备名 / Wi-Fi 名。设置按钮去掉了。
             // 车机固件答不了（返回 null/false）才退回原来的设置页。
             var bluetooth by remember { mutableStateOf(SystemProbe.bluetoothOn(context)) }
             var bluetoothName by remember { mutableStateOf(SystemProbe.bluetoothDeviceName(context)) }
             var wifi by remember { mutableStateOf(SystemProbe.wifiOn(context)) }
             var hotspot by remember { mutableStateOf(SystemProbe.hotspotOn(context)) }
-            // 面板开着时轻量轮询：刚连上的手机、刚起来的热点、刚连上的 Wi-Fi，名字都晚一两秒才出。
+            // 每次打开这个面板都重读一遍，之后每 2.5 秒对一次：连上的手机、刚起来的热点、
+            // 刚连上的 Wi-Fi，名字和状态都晚一两秒才出。
             LaunchedEffect(Unit) {
                 while (true) {
                     delay(2500)
@@ -380,27 +380,12 @@ private fun MainPage(
                     modifier = Modifier.onFocusChanged { if (it.isFocused) cameFrom = first },
                 ) {
                     vm.whenUnlocked {
-                        if (SystemProbe.setBluetoothOn(context, !bluetooth) == true) {
-                            bluetooth = SystemProbe.bluetoothOn(context)
-                            bluetoothName = SystemProbe.bluetoothDeviceName(context)
+                        val want = !bluetooth
+                        if (SystemProbe.setBluetoothOn(context, want) == true) {
+                            // 射频开关是异步的，回读会晚一两秒还报旧值，所以先按目标亮起来，等轮询纠正。
+                            bluetooth = want
                         } else {
                             val pages = SystemProbe.bluetoothSettingsIntents(context)
-                            LaunchFallback.arm(pages.drop(1))
-                            onOpen(pages.first())
-                        }
-                    }
-                }
-                RoundButton(
-                    Glyph.Hotspot, stringResource(R.string.cc_hotspot),
-                    active = hotspot == true,
-                    focusRequester = hotspotFocus,
-                    modifier = Modifier.onFocusChanged { if (it.isFocused) cameFrom = hotspotFocus },
-                ) {
-                    vm.whenUnlocked {
-                        if (SystemProbe.setHotspotOn(context, hotspot != true) == true) {
-                            hotspot = SystemProbe.hotspotOn(context)
-                        } else {
-                            val pages = SystemProbe.hotspotSettingsIntents(context)
                             LaunchFallback.arm(pages.drop(1))
                             onOpen(pages.first())
                         }
@@ -426,8 +411,9 @@ private fun MainPage(
                 modifier = Modifier.onFocusChanged { if (it.isFocused) cameFrom = networkFocus },
             ) {
                 vm.whenUnlocked {
-                    if (SystemProbe.setWifiOn(context, !wifi) == true) {
-                        wifi = SystemProbe.wifiOn(context)
+                    val want = !wifi
+                    if (SystemProbe.setWifiOn(context, want) == true) {
+                        wifi = want
                     } else {
                         val pages = SystemProbe.networkSettingsIntents(context, ethernet = vm.network.kind == NetKind.Ethernet)
                         LaunchFallback.arm(pages.drop(1))
@@ -435,14 +421,23 @@ private fun MainPage(
                     }
                 }
             }
-            RoundButton(
-                Glyph.Gear, stringResource(R.string.cc_settings),
-                focusRequester = settingsFocus,
-                modifier = Modifier.onFocusChanged { if (it.isFocused) cameFrom = settingsFocus },
-            ) {
-                vm.whenUnlocked {
-                    LaunchFallback.arm(SystemProbe.settingsFallbacks(context))
-                    onOpen(SystemProbe.settingsIntent(context))
+            if (noSources) {
+                RoundButton(
+                    Glyph.Hotspot, stringResource(R.string.cc_hotspot),
+                    active = hotspot == true,
+                    focusRequester = hotspotFocus,
+                    modifier = Modifier.onFocusChanged { if (it.isFocused) cameFrom = hotspotFocus },
+                ) {
+                    vm.whenUnlocked {
+                        val want = hotspot != true
+                        if (SystemProbe.setHotspotOn(context, want) == true) {
+                            hotspot = want
+                        } else {
+                            val pages = SystemProbe.hotspotSettingsIntents(context)
+                            LaunchFallback.arm(pages.drop(1))
+                            onOpen(pages.first())
+                        }
+                    }
                 }
             }
         }
@@ -807,6 +802,9 @@ private fun ModePill(
     }
 }
 
+/** 开关类按钮「关」时的颜色：实实在在的灰，别拿 60% 白去糊，糊在亮壁纸上还是像开着。 */
+private val OffTint = Color(0xFF9A9AA2)
+
 /** A round Control Center button: frosted at rest, white when focused. */
 @Composable
 private fun RoundButton(
@@ -814,8 +812,8 @@ private fun RoundButton(
     label: String,
     focusRequester: FocusRequester? = null,
     modifier: Modifier = Modifier,
-    /** 开关类按钮（蓝牙、热点、网络）现在处于"开"：图标和文字亮成白色，关着时是灰色。 */
-    active: Boolean = false,
+    /** 开关类按钮（蓝牙、网络、热点）现在开没开：true 亮成白色，false 灰下去；null 非开关，照原来画。 */
+    active: Boolean? = null,
     /** 开着时按钮下面那行小字：连着的蓝牙设备名、连着的 Wi-Fi 名。 */
     subtitle: String? = null,
     onClick: () -> Unit,
@@ -826,8 +824,9 @@ private fun RoundButton(
             Box(Modifier.size(48.dp).clip(CircleShape).drawBehind { drawRect(bg) }, contentAlignment = Alignment.Center) {
                 val tint = when {
                     state.focused -> Palette.OnFocus
-                    active -> Palette.Label
-                    else -> Palette.SecondaryLabel
+                    active == true -> Palette.Label
+                    active == false -> OffTint
+                    else -> Palette.Label
                 }
                 GlyphIcon(glyph, tint, 20.dp)
             }
@@ -835,7 +834,12 @@ private fun RoundButton(
             BasicText(
                 label, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 style = Type.Caption.copy(
-                    color = if (state.focused || active) Palette.Label else Palette.SecondaryLabel,
+                    color = when {
+                        state.focused -> Palette.Label
+                        active == true -> Palette.Label
+                        active == false -> OffTint
+                        else -> Palette.SecondaryLabel
+                    },
                     textAlign = TextAlign.Center,
                 ),
             )
