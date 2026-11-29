@@ -83,7 +83,6 @@
     <string name="cc_energy_ev_max">EV Only</string>
     <string name="cc_car_low_beam">Low Beam</string>
     <string name="cc_car_position_light">Position Light</string>
-    <string name="cc_car_lights_off">Lights Off</string>
     <string name="cc_car_fuel_cap">Fuel Cap</string>
     <string name="wp_title">Personalize</string>
     <string name="wp_wallpaper">Wallpaper</string>

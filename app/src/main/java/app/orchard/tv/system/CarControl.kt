@@ -13,7 +13,11 @@ import android.provider.Settings
  * 所以普通应用发同一个广播即可，不需要 root，也不需要自己搭 SOME/IP 客户端。
  *
  * 指令码已在车机上实测：能源模式、近光灯、示廓灯、油箱盖解锁都会让车控下发对应的
- * SOME/IP 指令（1609 / 1003 / 1002 / 1224）；没有实测的码见各常量注释。
+ * SOME/IP 指令（1609 / 1003 / 1002 / 1224）。
+ *
+ * 注意：关灯走不了这条通道。车控的灯光指令是一次只置一位的模式值
+ * （1001 全关 / 1002 示廓 / 1003 近光 / 1004 自动），语音通道只接受 CARLIGHT_JINGUANG
+ * 和 CARLIGHT_SHEKUODENG 的 state=1，其余（CARLIGHT_CLOSE 等）发出去车控直接忽略。
  */
 object CarControl {
 
@@ -35,7 +39,6 @@ object CarControl {
     private const val CODE_POWER_MODE = "POWER_MODE"
     private const val CODE_LOW_BEAM = "CARLIGHT_JINGUANG"
     private const val CODE_POSITION_LIGHT = "CARLIGHT_SHEKUODENG"
-    private const val CODE_LIGHTS_OFF = "CARLIGHT_CLOSE"
     private const val CODE_FUEL_CAP = "FUEL_TANK_CAP"
 
     /** 当前能源模式的面板档位值（0 / 1 / 3），读不到时返回 -1。 */
@@ -56,8 +59,6 @@ object CarControl {
     fun lowBeam(context: Context, on: Boolean = true) = send(context, CODE_LOW_BEAM, if (on) 1 else 0)
 
     fun positionLight(context: Context) = send(context, CODE_POSITION_LIGHT, 1)
-
-    fun lightsOff(context: Context) = send(context, CODE_LIGHTS_OFF, 1)
 
     /** 解锁油箱盖：车机上实测会下发 1224。 */
     fun unlockFuelCap(context: Context) = send(context, CODE_FUEL_CAP, 1)

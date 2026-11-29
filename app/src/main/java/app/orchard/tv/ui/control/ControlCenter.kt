@@ -417,7 +417,6 @@ private fun MainPage(
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
             RoundButton(Glyph.Sun, stringResource(R.string.cc_car_low_beam)) { CarControl.lowBeam(context) }
             RoundButton(Glyph.Antenna, stringResource(R.string.cc_car_position_light)) { CarControl.positionLight(context) }
-            RoundButton(Glyph.Power, stringResource(R.string.cc_car_lights_off)) { CarControl.lightsOff(context) }
             RoundButton(Glyph.Bag, stringResource(R.string.cc_car_fuel_cap)) { CarControl.unlockFuelCap(context) }
         }
 
