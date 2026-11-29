@@ -434,26 +434,6 @@ fun WallpaperSheet(
                     SettingRow(R.string.wp_weather_city, null, note, first = true) { WeatherValue() }
                 }
 
-                // One row says what it is; a title over it would only repeat it.
-                Spacer(Modifier.height(10.dp))
-                Group(stringResource(R.string.st_pin_hint)) { note ->
-                    SettingRow(R.string.st_pin, null, note, first = true) {
-                        // No scroll of its own here: About sits below now, and a scroll to the
-                        // bottom after the focus's own made the sheet jump on every Up (#1606).
-                        PinChoice(onPin)
-                    }
-                    SettingRow(R.string.st_kids, stringResource(R.string.st_kids_hint), note) {
-                        ActionChip(
-                            when {
-                                !Restricted.enabled -> stringResource(R.string.st_off)
-                                Restricted.kind == RestrictedKind.Kids -> stringResource(R.string.kids_kind_kids)
-                                else -> stringResource(R.string.kids_kind_elders)
-                            },
-                            Glyph.ChevronRight,
-                            onKids,
-                        )
-                    }
-                }
                 // About Aerial, last (issue #1606): Control Center shows only a new version.
                 Spacer(Modifier.height(22.dp))
                 SectionTitle(R.string.cc_about)
