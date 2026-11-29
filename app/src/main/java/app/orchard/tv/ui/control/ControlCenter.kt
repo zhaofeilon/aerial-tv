@@ -287,6 +287,8 @@ private fun MainPage(
     onOpen: (android.content.Intent) -> Unit,
     onStartScreensaver: () -> Unit,
 ) {
+    // 开关点完要隔一会儿回读补一次，用协程做，别在主线程 sleep。
+    val scope = rememberCoroutineScope()
     val context = LocalContext.current
     // The laser level belongs to the laser sets only (HisenseLaserPanel); every other TV keeps
     // the brightness row it had.
@@ -388,10 +390,14 @@ private fun MainPage(
                             modifier = Modifier.onFocusChanged { if (it.isFocused) cameFrom = first },
                         ) {
                             vm.whenUnlocked {
-                                val want = !bluetooth
+                                // 别拿 2.5 秒前轮询到的值取反：刚关完紧接着点开，缓存还说「开着」，
+                                // 又发一次「关」，看着就像要点两次。这里现读一次再取反。
+                                val want = !SystemProbe.bluetoothOn(context)
                                 if (SystemProbe.setBluetoothOn(context, want) == true) {
-                                    // 射频开关是异步的，回读会晚一两秒还报旧值，先按目标亮起来，等轮询纠正。
+                                    // 射频开关是异步的，回读会晚一两秒还报旧值，先按目标亮起来，等轮询纠正；
                                     bluetooth = want
+                                    // 车机还在「正在关」时收到的「开」会被丢掉，没到位就隔 1.5 秒再补一次。
+                                    scope.launch { holdRadio(want, { SystemProbe.bluetoothOn(context) }) { SystemProbe.setBluetoothOn(context, want) } }
                                 } else {
                                     val pages = SystemProbe.bluetoothSettingsIntents(context)
                                     LaunchFallback.arm(pages.drop(1))
@@ -423,7 +429,7 @@ private fun MainPage(
                         modifier = Modifier.onFocusChanged { if (it.isFocused) cameFrom = networkFocus },
                     ) {
                         vm.whenUnlocked {
-                            val want = !wifi
+                                val want = !SystemProbe.wifiOn(context)
                             if (SystemProbe.setWifiOn(context, want) == true) {
                                 wifi = want
                             } else {
@@ -1213,5 +1219,17 @@ private fun ChoiceRow(text: String, selected: Boolean, focusRequester: FocusRequ
             BasicText(text, style = Type.Body.copy(color = fg), modifier = Modifier.weight(1f))
             if (selected) GlyphIcon(Glyph.Check, fg, 16.dp)
         }
+    }
+}
+
+/**
+ * 射频开关是异步的：车机收到「关」还没走完时收到的「开」会被直接丢掉，于是要点第二次才生效。
+ * 点完隔 1.5 秒回读，没到位就再补一次，最多补三次。
+ */
+private suspend fun holdRadio(want: Boolean, read: () -> Boolean, write: () -> Unit) {
+    repeat(3) {
+        kotlinx.coroutines.delay(1500)
+        if (read() == want) return
+        write()
     }
 }
