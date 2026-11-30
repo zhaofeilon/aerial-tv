@@ -187,13 +187,6 @@ object AerialSettings {
     /** The tile sizes on offer, in percent. */
     val ICON_SCALES = listOf(100, 90, 80, 70)
 
-    /**
-     * A card on Home with the car's own numbers (VehicleTelemetry): the battery's state of charge
-     * on the left, the four tyre pressures beside it. Off by default — on a TV nothing answers the
-     * gateway, and the card would sit there empty.
-     */
-    var vehicleHud by mutableStateOf(false); private set
-
     /** Where that gateway listens, "host:port"; the C11 answers on 192.168.1.1:30086. */
     var vehicleGateway by mutableStateOf("192.168.1.1:30086"); private set
 
@@ -222,12 +215,6 @@ object AerialSettings {
 
     /** The weather beside the clock; off for those who want the time alone (issue #472). */
     var showWeather by mutableStateOf(true); private set
-
-    /**
-     * The car's health and next service under the clock (CarStatus), as the head unit's own
-     * 健康/能耗 panel shows them. Double-tapping the line hides it; double-tap again for it back.
-     */
-    var showCarStatus by mutableStateOf(true); private set
 
     /**
      * Drop the phone's Bluetooth audio link (music and calls) the moment the car brings it up, so
@@ -316,7 +303,6 @@ object AerialSettings {
         ccLeft = prefs.getBoolean("cc_left", false)
         homeBottomInset = prefs.getInt("home_bottom_inset", 0).takeIf { it in HOME_BOTTOM_INSETS } ?: 0
         iconScale = prefs.getInt("icon_scale", 100).takeIf { it in ICON_SCALES } ?: 100
-        vehicleHud = prefs.getBoolean("vehicle_hud", false)
         vehicleGateway = prefs.getString("vehicle_gateway", null) ?: "192.168.1.1:30086"
         vehicleTireDids = didsOf(prefs.getString("vehicle_tire_dids", null))
         largeClock = prefs.getBoolean("large_clock", false)
@@ -327,7 +313,6 @@ object AerialSettings {
         chosenAllNames = prefs.getBoolean("show_all_names", false)
         wallpaperAlwaysMoves = prefs.getBoolean("wallpaper_always_moves", false)
         showWeather = prefs.getBoolean("show_weather", true)
-        showCarStatus = prefs.getBoolean("show_car_status", true)
         autoDropBluetoothLink = prefs.getBoolean("bt_auto_drop", true)
         screensaverClock = prefs.getBoolean("screensaver_clock", true)
         screensaverCaption = prefs.getBoolean("screensaver_caption", true)
@@ -439,11 +424,6 @@ object AerialSettings {
         app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putInt("icon_scale", percent) }
     }
 
-    fun chooseVehicleHud(on: Boolean) {
-        vehicleHud = on
-        app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putBoolean("vehicle_hud", on) }
-    }
-
     /** "host:port", or "host" for the default gateway port. */
     fun chooseVehicleGateway(endpoint: String) {
         val clean = endpoint.trim()
@@ -494,11 +474,6 @@ object AerialSettings {
     fun chooseShowWeather(on: Boolean) {
         showWeather = on
         app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putBoolean("show_weather", on) }
-    }
-
-    fun chooseShowCarStatus(on: Boolean) {
-        showCarStatus = on
-        app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putBoolean("show_car_status", on) }
     }
 
     fun chooseAutoDropBluetoothLink(on: Boolean) {

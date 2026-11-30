@@ -656,7 +656,7 @@ fun ShelfClock(
     saving: Boolean = false,
     /** The screensaver is carrying Home's wallpaper on: the date and weather go before the time moves. */
     away: Boolean = false,
-    /** A line of its own under the weather (Home's car status, [CarStatusStrip]); nothing on the screensaver. */
+    /** A line of its own under the clock (the weather); nothing on the screensaver. */
     extra: (@Composable () -> Unit)? = null,
 ) {
     val drift = heldDrift(saving, now)
@@ -990,54 +990,4 @@ private fun BatteryBadge(battery: Battery, fg: Color) {
 }
 
 
-/**
- * Home's car status, the line under the clock: whether the car reports anything wrong and when
- * its next service is due, from what the head unit's own 健康 panel keeps in Settings.Global
- * ([CarStatus]). Double-tapping the line hides it — the line still takes its space, so a double
- * tap in the same place brings it back — and that choice is kept (AerialSettings.showCarStatus).
- */
-@Composable
-fun CarStatusStrip(
-    alignEnd: Boolean = false,
-    modifier: Modifier = Modifier,
-) {
-    val context = LocalContext.current
-    var reading by remember { mutableStateOf(CarStatus.read(context)) }
-    LaunchedEffect(Unit) {
-        while (true) {
-            reading = CarStatus.read(context)
-            delay(10_000)
-        }
-    }
-    val health = when (reading.healthy) {
-        true -> stringResource(R.string.car_status_ok)
-        false -> stringResource(R.string.car_status_attention)
-        null -> null
-    }
-    val service = reading.maintainDate?.let { date ->
-        reading.maintainKm?.let { km -> stringResource(R.string.car_status_service, date, km) }
-            ?: stringResource(R.string.car_status_service_date, date)
-    }
-    val text = listOfNotNull(health, service).joinToString(" · ")
-    if (text.isEmpty()) return
-    val shadow = Shadow(Color.Black.copy(alpha = 0.28f), Offset(0f, 2f), blurRadius = 14f)
-    val shown = AerialSettings.showCarStatus
-    Box(
-        modifier
-            .height(30.dp)
-            .graphicsLayer {
-                alpha = if (shown) 1f else 0f
-                compositingStrategy = CompositingStrategy.ModulateAlpha
-            }
-            .pointerInput(Unit) {
-                detectTapGestures(onDoubleTap = { AerialSettings.chooseShowCarStatus(!AerialSettings.showCarStatus) })
-            },
-        contentAlignment = if (alignEnd) Alignment.CenterEnd else Alignment.CenterStart,
-    ) {
-        BasicText(
-            text,
-            style = Type.ClockDetail.copy(color = Color.White.copy(alpha = 0.9f), shadow = shadow),
-        )
-    }
-}
 

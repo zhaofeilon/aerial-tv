@@ -850,18 +850,6 @@ fun HomeScreen(
                         toSaver = { clockToSaver.value },
                         saving = vm.screensaverVisible,
                         away = carrying,
-                        // 车况/保养一行，挂在时钟下面：车辆健康与下次保养（CarStatus）。
-                        extra = {
-                            CarStatusStrip(
-                                alignEnd = clockRight,
-                                modifier = Modifier
-                                    .padding(top = 16.dp)
-                                    .graphicsLayer {
-                                        alpha = 1f - (scroll.value / collapsePx * 1.6f).coerceIn(0f, 1f)
-                                        compositingStrategy = CompositingStrategy.ModulateAlpha
-                                    },
-                            )
-                        },
                     )
                 } else if (!clockRight) {
                     CornerClock(
@@ -1064,37 +1052,6 @@ fun HomeScreen(
                     saving = vm.screensaverVisible,
                 )
             }
-        }
-
-        // The car's own numbers, when the card is on (Personalize > Car card): the battery and the
-        // tyres, read from the head unit's gateway while Home shows. The card sits at the side the
-        // clock is not, in the middle of the wallpaper a car screen leaves free above the bottom row.
-        DisposableEffect(AerialSettings.vehicleHud) {
-            VehicleTelemetry.setEnabled(AerialSettings.vehicleHud)
-            onDispose { }
-        }
-        if (AerialSettings.vehicleHud) {
-            val hudOnRight = !AerialSettings.clockRight
-            // Away once Home scrolls into the grid: the rows come up to where it sits.
-            val hudOut by animateFloatAsState(
-                if (pastShelf) 0f else 1f,
-                tween(220, easing = Motion.EaseOut), label = "vehicle-out",
-            )
-            VehicleCard(
-                Modifier
-                    .align(if (hudOnRight) Alignment.CenterEnd else Alignment.CenterStart)
-                    .padding(
-                        start = if (hudOnRight) 0.dp else metrics.margin - 14.dp,
-                        end = if (hudOnRight) metrics.margin - 14.dp else 0.dp,
-                    )
-                    .offset(y = (-56).dp)
-                    .diagLayer("vehicle")
-                    .graphicsLayer {
-                        // Away with the screensaver, and under Control Center's veil as the pill is.
-                        alpha = hudOut * (if (overlay is Overlay.ControlCenter) 0f else 1f - (toSaver.value * 1.6f).coerceIn(0f, 1f))
-                        compositingStrategy = CompositingStrategy.ModulateAlpha
-                    },
-            )
         }
 
         // Once per process, while Home is idle: Control Center, then Personalize, drawn for a few

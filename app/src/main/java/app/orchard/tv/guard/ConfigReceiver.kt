@@ -136,7 +136,6 @@ class ConfigReceiver : BroadcastReceiver() {
             "show_all_names" to AerialSettings::chooseShowAllNames,
             "screensaver_clock" to AerialSettings::chooseScreensaverClock,
             "screensaver_caption" to AerialSettings::chooseScreensaverCaption,
-            "vehicle_hud" to AerialSettings::chooseVehicleHud,
         ).filterKeys { intent.hasExtra(it) }
         if (layout.isNotEmpty()) {
             AerialSettings.init(context)

@@ -260,13 +260,6 @@ fun WallpaperSheet(
                         AerialSettings.HOME_BOTTOM_INSETS.map { it to (if (it == 0) stringResource(R.string.st_off) else "$it dp") },
                         AerialSettings.homeBottomInset, AerialSettings::chooseHomeBottomInset,
                     )
-                    // A car's own numbers on Home: the battery and the tyre pressures, read from
-                    // the head unit (VehicleTelemetry); nothing to show on a TV.
-                    Choices(
-                        R.string.st_vehicle, stringResource(R.string.st_vehicle_hint), note,
-                        listOf(true to R.string.st_on, false to R.string.st_off),
-                        AerialSettings.vehicleHud, AerialSettings::chooseVehicleHud,
-                    )
                     Choices(
                         R.string.st_bt_drop, stringResource(R.string.st_bt_drop_hint), note,
                         listOf(false to R.string.st_off, true to R.string.st_on),
