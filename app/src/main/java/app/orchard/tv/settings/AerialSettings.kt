@@ -200,7 +200,7 @@ object AerialSettings {
      * [PLATE_COLOR] the plate Aerial makes in the app's own color. A tile whose art is a picture —
      * a TV banner, a source with its name on it — is always drawn whole.
      */
-    var iconPlate by mutableIntStateOf(PLATE_CLEAR); private set
+    var iconPlate by mutableIntStateOf(PLATE_DIM); private set
 
     /**
      * The car's own switches (近光灯、示廓灯、关灯、油箱盖、后视镜) as tiles on Home, after the apps: the
@@ -300,11 +300,7 @@ object AerialSettings {
     val lite: Boolean get() = effects == Effects.Lite || (effects == Effects.Auto && lowEnd)
     private const val DEFAULT_SCREENSAVER_MINUTES = 5
 
-    /**
-     * Apps a row on Home. Four to six is what a TV wants; eight, ten and twelve for a car's 1920 px
-     * panel watched from arm's length, where five icons across leave them oversized.
-     */
-    val HOME_COLUMNS = listOf(4, 5, 6, 8, 10, 12)
+    val HOME_COLUMNS = 4..6
     private const val DEFAULT_HOME_COLUMNS = 5
 
     fun init(context: Context) {
@@ -328,7 +324,7 @@ object AerialSettings {
         ccLeft = prefs.getBoolean("cc_left", false)
         homeBottomInset = prefs.getInt("home_bottom_inset", 0).takeIf { it in HOME_BOTTOM_INSETS } ?: 0
         iconScale = prefs.getInt("icon_scale", 100).takeIf { it in ICON_SCALES } ?: 100
-        iconPlate = prefs.getInt("icon_plate", PLATE_CLEAR).takeIf { it in PLATE_STYLES } ?: PLATE_CLEAR
+        iconPlate = prefs.getInt("icon_plate", PLATE_DIM).takeIf { it in PLATE_STYLES } ?: PLATE_DIM
         carTilesOn = prefs.getBoolean("car_tiles", true)
         vehicleGateway = prefs.getString("vehicle_gateway", null) ?: "192.168.1.1:30086"
         vehicleTireDids = didsOf(prefs.getString("vehicle_tire_dids", null))

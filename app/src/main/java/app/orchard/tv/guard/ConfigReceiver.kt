@@ -146,11 +146,6 @@ class ConfigReceiver : BroadcastReceiver() {
             AerialSettings.init(context)
             AerialSettings.chooseHomeColumns(intent.getIntExtra("home_columns", 5))
         }
-        // ... --ei icon_scale 100   (a tile's size on Home: 100, 90, 80 or 70 percent)
-        if (intent.hasExtra("icon_scale")) {
-            AerialSettings.init(context)
-            AerialSettings.chooseIconScale(intent.getIntExtra("icon_scale", 100))
-        }
         // ... --ei home_bottom_inset 64   (room under Home for a bar the screen draws itself)
         if (intent.hasExtra("home_bottom_inset")) {
             AerialSettings.init(context)

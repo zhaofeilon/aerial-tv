@@ -107,14 +107,7 @@ object TileArtFactory {
      * little to spare; 222dp the 187dp one of four. Six a row stays at five's: it is smaller still.
      */
     fun fitColumns(): Boolean {
-        val dp = when (AerialSettings.homeColumns) {
-            4 -> 222
-            5 -> 176
-            6 -> 147
-            8 -> 108
-            10 -> 84
-            else -> 68
-        }
+        val dp = if (AerialSettings.homeColumns == 4) 222 else 176
         val w = (dp * density).roundToInt().coerceIn(352, 888)
         if (w == W) return false
         W = w
@@ -123,12 +116,10 @@ object TileArtFactory {
     }
 
     /**
-     * Icons drawn in Aerial's one look ([unify]) rather than in their own colors: a white logo over
-     * the app's color plate. Only then — a tile with no plate behind it (AerialSettings.iconPlate
-     * clear or dim) keeps the icon's own colors, or every logo would be a white silhouette.
-     * Banners are the app's own art for TV and are left as they are.
+     * Icons drawn in Aerial's one look ([unify]) rather than in their own colors. Banners are
+     * the app's own art for TV and are left as they are.
      */
-    @Volatile var unified = false
+    @Volatile var unified = true
 
     /** How large a logo is, as the side of the square of the same area, in tile heights. */
     private const val LOGO = 0.5f
@@ -263,18 +254,14 @@ object TileArtFactory {
             while (title.measureText(shown) > W * 0.88f && title.textSize > H * 0.1f) title.textSize *= 0.92f
             drawText(shown, W / 2f, H * 0.84f, title)
         }
-        // The glyph goes into the plate itself: a car switch is a button with its name inside, so
-        // it must not be cut down to the logo alone when the icon background is turned off.
         val g = H * 0.42f
-        Canvas(back).apply {
-            save()
+        val fore = layer {
             translate((W - g) / 2f, H * 0.30f - g / 2f)
             CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, androidx.compose.ui.graphics.Canvas(this), Size(g, g)) {
                 paintGlyph(glyph, Color.White, shadow = false)
             }
-            restore()
         }
-        return finish(back, null)
+        return finish(back, fore)
     }
 
     /** One of Aerial's own glyphs in white over [top] to [bottom]; also for [TileRecipe.glyph]. */

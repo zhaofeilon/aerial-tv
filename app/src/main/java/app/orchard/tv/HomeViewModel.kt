@@ -237,10 +237,6 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
                 if (TileArtFactory.fitColumns()) reload() else if (loaded) prepareFaces()
             }
         }
-        // Another plate style: the logos are cut and colored differently, so the art is made again.
-        viewModelScope.launch {
-            snapshotFlow { AerialSettings.iconPlate }.drop(1).collect { reload() }
-        }
     }
 
     /**

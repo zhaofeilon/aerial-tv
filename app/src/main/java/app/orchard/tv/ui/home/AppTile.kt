@@ -106,7 +106,6 @@ import app.orchard.tv.ui.components.smoothRectPath
 import app.orchard.tv.system.DiagLog
 import app.orchard.tv.ui.theme.LocalReducedMotion
 import app.orchard.tv.ui.theme.Motion
-import app.orchard.tv.ui.theme.Palette
 import app.orchard.tv.ui.theme.Type
 import app.orchard.tv.ui.components.DiagLayers
 import kotlinx.coroutines.Job
@@ -176,9 +175,7 @@ fun AppTile(
     // What sits behind a logo (AerialSettings.iconPlate): nothing, a faint black tile drawn here, or
     // the plate Aerial made in the app's own color. Only a tile whose art is a flat plate can be
     // drawn either way; a picture (a TV banner) is always whole.
-    // A tile that has a logo layer of its own (Aerial's plate, or an icon's foreground) can be drawn
-    // as the logo alone; one that is a picture (a TV banner, a source's tile) has no layer to keep.
-    val bare = app.art.fore != null
+    val bare = app.art.bare
     val plateStyle = AerialSettings.iconPlate
     val hidePlate = bare && plateStyle == AerialSettings.PLATE_CLEAR
     val dimPlate = bare && plateStyle == AerialSettings.PLATE_DIM
@@ -548,8 +545,7 @@ fun AppTile(
 
         if (showName && DiagLayers.shows("names")) BasicText(
             text = app.label,
-            style = Type.Caption.copy(
-                color = Palette.Label,
+            style = Type.Headline.copy(
                 textAlign = TextAlign.Center,
                 // Names sit on the wallpaper; a soft shadow keeps them readable over bright photos.
                 shadow = Shadow(Color.Black.copy(alpha = 0.6f), blurRadius = 8f),
