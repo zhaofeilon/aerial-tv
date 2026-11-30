@@ -106,6 +106,7 @@ import app.orchard.tv.ui.components.smoothRectPath
 import app.orchard.tv.system.DiagLog
 import app.orchard.tv.ui.theme.LocalReducedMotion
 import app.orchard.tv.ui.theme.Motion
+import app.orchard.tv.ui.theme.Palette
 import app.orchard.tv.ui.theme.Type
 import app.orchard.tv.ui.components.DiagLayers
 import kotlinx.coroutines.Job
@@ -547,7 +548,8 @@ fun AppTile(
 
         if (showName && DiagLayers.shows("names")) BasicText(
             text = app.label,
-            style = Type.Headline.copy(
+            style = Type.Caption.copy(
+                color = Palette.Label,
                 textAlign = TextAlign.Center,
                 // Names sit on the wallpaper; a soft shadow keeps them readable over bright photos.
                 shadow = Shadow(Color.Black.copy(alpha = 0.6f), blurRadius = 8f),
