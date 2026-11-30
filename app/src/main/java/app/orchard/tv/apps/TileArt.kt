@@ -107,7 +107,14 @@ object TileArtFactory {
      * little to spare; 222dp the 187dp one of four. Six a row stays at five's: it is smaller still.
      */
     fun fitColumns(): Boolean {
-        val dp = if (AerialSettings.homeColumns == 4) 222 else 176
+        val dp = when (AerialSettings.homeColumns) {
+            4 -> 222
+            5 -> 176
+            6 -> 147
+            8 -> 108
+            10 -> 84
+            else -> 68
+        }
         val w = (dp * density).roundToInt().coerceIn(352, 888)
         if (w == W) return false
         W = w
@@ -116,10 +123,12 @@ object TileArtFactory {
     }
 
     /**
-     * Icons drawn in Aerial's one look ([unify]) rather than in their own colors. Banners are
-     * the app's own art for TV and are left as they are.
+     * Icons drawn in Aerial's one look ([unify]) rather than in their own colors: a white logo over
+     * the app's color plate. Only then — a tile with no plate behind it (AerialSettings.iconPlate
+     * clear or dim) keeps the icon's own colors, or every logo would be a white silhouette.
+     * Banners are the app's own art for TV and are left as they are.
      */
-    @Volatile var unified = true
+    @Volatile var unified = false
 
     /** How large a logo is, as the side of the square of the same area, in tile heights. */
     private const val LOGO = 0.5f
@@ -244,19 +253,12 @@ object TileArtFactory {
      * the car-control broadcast ([app.orchard.tv.system.CarControl]) rather than opening an app.
      */
     fun forAction(top: Int, bottom: Int, glyph: Glyph, label: String): TileArt {
+        // No name inside the plate: it goes under the tile with every other name, so the glyph
+        // sits centred in the plate instead of up above room for the text.
         val back = colorTile(top, bottom)
-        Canvas(back).apply {
-            val title = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = 0xFFFFFFFF.toInt(); textSize = H * 0.16f; textAlign = Paint.Align.CENTER
-                typeface = android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD)
-            }
-            var shown = label
-            while (title.measureText(shown) > W * 0.88f && title.textSize > H * 0.1f) title.textSize *= 0.92f
-            drawText(shown, W / 2f, H * 0.84f, title)
-        }
-        val g = H * 0.42f
+        val g = H * 0.46f
         val fore = layer {
-            translate((W - g) / 2f, H * 0.30f - g / 2f)
+            translate((W - g) / 2f, (H - g) / 2f)
             CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, androidx.compose.ui.graphics.Canvas(this), Size(g, g)) {
                 paintGlyph(glyph, Color.White, shadow = false)
             }

@@ -171,10 +171,13 @@ private val RowAboveTop = 72.dp
  * The gap between tiles for [columns] a row (AerialSettings.homeColumns): about a fifth of a tile,
  * as tvOS keeps it when it fits six, so four or six look like five scaled rather than packed.
  */
-internal fun gridGap(columns: Int): Dp = when (columns) {
-    4 -> 34.dp
-    6 -> 24.dp
-    else -> 28.dp
+internal fun gridGap(columns: Int): Dp = when {
+    columns <= 4 -> 34.dp
+    columns == 6 -> 24.dp
+    columns <= 6 -> 28.dp
+    columns <= 8 -> 18.dp
+    columns <= 10 -> 14.dp
+    else -> 12.dp
 }
 
 /** A tile's width at rest on a screen [screenW] wide; TileFaces works out the same size. */
@@ -943,7 +946,7 @@ fun HomeScreen(
                             // On the glass plate only with every name shown (an earlier build showed
                             // the focused one alone there, but it sat oddly on the glass).
                             // A car switch already carries its name inside the tile.
-                            showName = (plate == null || index >= columns * metrics.shelfRows || plateNames) && app.carAction == null,
+                            showName = plate == null || index >= columns * metrics.shelfRows || plateNames,
                             nameOnPlate = plate != null && index < columns * metrics.shelfRows,
                         )
                     }
