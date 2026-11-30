@@ -1040,8 +1040,6 @@ fun HomeScreen(
                     vm.overlay = Overlay.ControlCenter()
                 },
             )
-            // 断开蓝牙连接的小按钮，紧挨着胶囊：不用打开控制中心就能按到（HomeCarButton）。
-            HomeCarButton(modifier = Modifier.padding(start = 10.dp))
         }
 
         // The small clock, when the pill it used to share a row with has moved to the other corner.

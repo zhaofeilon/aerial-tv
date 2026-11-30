@@ -1041,29 +1041,3 @@ fun CarStatusStrip(
     }
 }
 
-/**
- * The small button beside the status pill that drops the phone's Bluetooth link and leaves
- * Bluetooth itself on (SystemProbe.disconnectBluetoothAudio) — no need to open Control Center.
- * Touch only: it stays out of the keys' way, where the pill is what Up leads to.
- */
-@Composable
-fun HomeCarButton(modifier: Modifier = Modifier) {
-    val context = LocalContext.current
-    var busy by remember { mutableStateOf(false) }
-    Box(
-        modifier
-            .size(34.dp)
-            .clip(RoundedCornerShape(50))
-            .background(Color.White.copy(alpha = if (busy) 0.10f else 0.18f))
-            .pointerInput(Unit) {
-                detectTapGestures {
-                    if (busy) return@detectTapGestures
-                    busy = true
-                    SystemProbe.disconnectBluetoothAudio(context) { busy = false }
-                }
-            },
-        contentAlignment = Alignment.Center,
-    ) {
-        GlyphIcon(Glyph.Bluetooth, Color.White.copy(alpha = 0.9f), 17.dp)
-    }
-}
