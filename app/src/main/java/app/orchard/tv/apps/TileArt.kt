@@ -57,6 +57,12 @@ class TileArt(
     val backdrop: ImageBitmap,
     /** A stand-in in the app's color while its picture is still being read (see AppCatalog.load). */
     val placeholder: Boolean = false,
+    /**
+     * The tile's back is a flat color plate under a logo kept on its own layer, so Home can leave the
+     * plate out and show the logo alone (AerialSettings.iconPlateColored). False for art that is a
+     * picture (a TV banner, a source's tile with its name on it), which is the tile itself.
+     */
+    val bare: Boolean = false,
 )
 
 /** Firmware apps Aerial draws its own tile for, each in the color that tells the kind apart. */
@@ -188,7 +194,7 @@ object TileArtFactory {
                 }
                 drawPath(path, white)
             }
-            return finish(colorTile(top, bottom), fore)
+            return finish(colorTile(top, bottom), fore, bare = true)
         }
         val back = colorTile(top, bottom)
         Canvas(back).apply {
@@ -232,6 +238,32 @@ object TileArtFactory {
      */
     fun forSystem(kind: SystemTile): TileArt = glyphTile(kind.top, kind.bottom, kind.glyph)
 
+    /**
+     * One switch of the car's own (近光灯, 油箱盖, 后视镜...) as a tile of its own: a white glyph over
+     * a dark plate with its name under it, as the head unit's own panel draws them. Tapping it sends
+     * the car-control broadcast ([app.orchard.tv.system.CarControl]) rather than opening an app.
+     */
+    fun forAction(top: Int, bottom: Int, glyph: Glyph, label: String): TileArt {
+        val back = colorTile(top, bottom)
+        Canvas(back).apply {
+            val title = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = 0xFFFFFFFF.toInt(); textSize = H * 0.16f; textAlign = Paint.Align.CENTER
+                typeface = android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD)
+            }
+            var shown = label
+            while (title.measureText(shown) > W * 0.88f && title.textSize > H * 0.1f) title.textSize *= 0.92f
+            drawText(shown, W / 2f, H * 0.84f, title)
+        }
+        val g = H * 0.42f
+        val fore = layer {
+            translate((W - g) / 2f, H * 0.30f - g / 2f)
+            CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, androidx.compose.ui.graphics.Canvas(this), Size(g, g)) {
+                paintGlyph(glyph, Color.White, shadow = false)
+            }
+        }
+        return finish(back, fore)
+    }
+
     /** One of Aerial's own glyphs in white over [top] to [bottom]; also for [TileRecipe.glyph]. */
     fun glyphTile(top: Int, bottom: Int, glyph: Glyph): TileArt {
         val back = colorTile(top, bottom)
@@ -251,7 +283,7 @@ object TileArtFactory {
                 paintGlyph(glyph, Color.White, shadow = false)
             }
         }
-        return finish(back, fore)
+        return finish(back, fore, bare = true)
     }
 
     /**
@@ -338,7 +370,7 @@ object TileArtFactory {
                 it.draw(this)
             }
         }
-        return finish(back, fore)
+        return finish(back, fore, bare = true)
     }
 
     /**
@@ -399,14 +431,14 @@ object TileArtFactory {
         if (recipe?.top != null && recipe.bottom != null) {
             // The tile gets the recipe's colors, so the plate has to go: only the logo is kept.
             cutOut(fore, logo, top, bottom, white = recipe.white || unified)
-            return finish(colorTile(recipe.top, recipe.bottom), fore)
+            return finish(colorTile(recipe.top, recipe.bottom), fore, bare = true)
         }
         if (recipe?.integrate == true) {
             // The icon's own plate fills the tile; only its logo stays, in its own colors.
             // The inner plate of a two-tone icon is removed too: near/far is wider than the
             // default so a lighter rounded square behind the logo does not survive as a frame.
             cutOut(fore, logo, top, bottom, white = recipe.white, near = 96, far = 160)
-            return finish(colorTile(top, bottom), fore)
+            return finish(colorTile(top, bottom), fore, bare = true)
         }
         if (unified && recipe?.keepColors != true && (recipe?.white == true || !multiColor(fore, logo, ColorUtils.blendARGB(top, bottom, 0.5f)))) {
             return unify(fore, logo, top, bottom)
@@ -417,7 +449,7 @@ object TileArtFactory {
             })
         }
         if (recipe?.white == true) cutOut(fore, logo, top, bottom, white = true) else feather(fore, logo)
-        return finish(back, fore)
+        return finish(back, fore, bare = true)
     }
 
     /**
@@ -502,7 +534,7 @@ object TileArtFactory {
             val (etop, ebottom) = edgeColors(icon, integrate = true) ?: (top to bottom)
             placeLogo(icon, ::visible)?.let { (fore, logo) ->
                 cutOut(fore, logo, etop, ebottom, white = recipe.white, near = 96, far = 160)
-                return finish(colorTile(etop, ebottom), fore)
+                return finish(colorTile(etop, ebottom), fore, bare = true)
             }
         }
         // A white logo on a picture (Z视介's Z on blue facets): a recipe can ask for just the logo,
@@ -510,7 +542,7 @@ object TileArtFactory {
         if (recipe?.white == true && (square || edgeColors(icon) != null)) {
             placeLogo(icon, ::lightPart)?.let { (fore, _) ->
                 keepLight(fore)
-                return finish(colorTile(top, bottom), fore)
+                return finish(colorTile(top, bottom), fore, bare = true)
             }
         }
         // A logo with no plate of its own (the icon is just its shape) goes on in white like the
@@ -519,7 +551,7 @@ object TileArtFactory {
             placeLogo(icon, ::visible)?.let { (fore, at) ->
                 if (recipe?.white == true || !multiColor(fore, at, 0)) {
                     whiten(fore)
-                    return finish(colorTile(top, bottom), fore)
+                    return finish(colorTile(top, bottom), fore, bare = true)
                 }
                 fore.recycle()
             }
@@ -537,11 +569,11 @@ object TileArtFactory {
                         shader = LinearGradient(0f, at.top, 0f, at.bottom, edgeTop, edgeBottom, Shader.TileMode.CLAMP)
                     })
                 }
-                return finish(back, fore)
+                return finish(back, fore, bare = true)
             }
         }
         val fore = placeLogo(icon, ::visible, round = square, scale = if (square) 1.25f else 1f)?.first
-        return finish(colorTile(top, bottom), fore)
+        return finish(colorTile(top, bottom), fore, bare = true)
     }
 
     /**
@@ -597,7 +629,7 @@ object TileArtFactory {
         val tint = if (colored) null else logoTint(fore, logo, plate)
         cutOut(fore, logo, top, bottom, white = true)
         val (a, b) = if (colored) tileFromPlate(top, bottom) else tileFromTint(tint!!)
-        return finish(colorTile(a, b), fore)
+        return finish(colorTile(a, b), fore, bare = true)
     }
 
     /**
@@ -837,7 +869,7 @@ object TileArtFactory {
     }
 
     /** [back] and [fore] are both tile-sized; the foreground is trimmed here. */
-    private fun finish(back: Bitmap, fore: Bitmap?): TileArt {
+    private fun finish(back: Bitmap, fore: Bitmap?, bare: Boolean = false): TileArt {
         val composed = if (fore == null) back else back.copy(Bitmap.Config.ARGB_8888, true).also {
             Canvas(it).drawBitmap(fore, 0f, 0f, null)
         }
@@ -861,6 +893,7 @@ object TileArtFactory {
             foreAt = foreAt,
             tint = Color(tint),
             backdrop = backdrop.asImageBitmap(),
+            bare = bare,
         )
     }
 

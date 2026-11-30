@@ -254,6 +254,22 @@ fun WallpaperSheet(
                         AerialSettings.ICON_SCALES.map { it to "$it%" },
                         AerialSettings.iconScale, AerialSettings::chooseIconScale,
                     )
+                    // The car's own switches beside the apps, one tap each.
+                    Choices(
+                        R.string.st_car_tiles, stringResource(R.string.st_car_tiles_hint), note,
+                        listOf(true to R.string.st_on, false to R.string.st_off),
+                        AerialSettings.carTilesOn, AerialSettings::chooseCarTiles,
+                    )
+                    // A car screen's icons read as blocks of color: what sits behind them is a choice.
+                    Choices(
+                        R.string.st_icon_plate, stringResource(R.string.st_icon_plate_hint), note,
+                        listOf(
+                            AerialSettings.PLATE_CLEAR to R.string.st_icon_plate_clear,
+                            AerialSettings.PLATE_DIM to R.string.st_icon_plate_dim,
+                            AerialSettings.PLATE_COLOR to R.string.st_icon_plate_color,
+                        ),
+                        AerialSettings.iconPlate, AerialSettings::chooseIconPlate,
+                    )
                     // Room for a bar the screen keeps over Aerial (a car head unit's bottom strip).
                     Choices(
                         R.string.st_bottom_inset, stringResource(R.string.st_bottom_inset_hint), note,

@@ -187,6 +187,27 @@ object AerialSettings {
     /** The tile sizes on offer, in percent. */
     val ICON_SCALES = listOf(100, 90, 80, 70)
 
+    /** Behind a logo: nothing, a faint black tile, or the app's own color plate. */
+    val PLATE_CLEAR = 0
+    val PLATE_DIM = 1
+    val PLATE_COLOR = 2
+    val PLATE_STYLES = listOf(PLATE_CLEAR, PLATE_DIM, PLATE_COLOR)
+
+    /**
+     * What sits behind a logo on Home, for a car screen where the brands' plates read as large
+     * blocks of color: [PLATE_CLEAR] nothing at all, the logo on the wallpaper; [PLATE_DIM] the
+     * tile's shape in a faint black, the logo over it (as the head unit's own dock draws them);
+     * [PLATE_COLOR] the plate Aerial makes in the app's own color. A tile whose art is a picture —
+     * a TV banner, a source with its name on it — is always drawn whole.
+     */
+    var iconPlate by mutableIntStateOf(PLATE_DIM); private set
+
+    /**
+     * The car's own switches (近光灯、示廓灯、关灯、油箱盖、后视镜) as tiles on Home, after the apps: the
+     * head unit's panel in the launcher, one tap each (Apps.carEntries).
+     */
+    var carTilesOn by mutableStateOf(true); private set
+
     /** Where that gateway listens, "host:port"; the C11 answers on 192.168.1.1:30086. */
     var vehicleGateway by mutableStateOf("192.168.1.1:30086"); private set
 
@@ -303,6 +324,8 @@ object AerialSettings {
         ccLeft = prefs.getBoolean("cc_left", false)
         homeBottomInset = prefs.getInt("home_bottom_inset", 0).takeIf { it in HOME_BOTTOM_INSETS } ?: 0
         iconScale = prefs.getInt("icon_scale", 100).takeIf { it in ICON_SCALES } ?: 100
+        iconPlate = prefs.getInt("icon_plate", PLATE_DIM).takeIf { it in PLATE_STYLES } ?: PLATE_DIM
+        carTilesOn = prefs.getBoolean("car_tiles", true)
         vehicleGateway = prefs.getString("vehicle_gateway", null) ?: "192.168.1.1:30086"
         vehicleTireDids = didsOf(prefs.getString("vehicle_tire_dids", null))
         largeClock = prefs.getBoolean("large_clock", false)
@@ -422,6 +445,17 @@ object AerialSettings {
         if (percent !in ICON_SCALES) return
         iconScale = percent
         app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putInt("icon_scale", percent) }
+    }
+
+    fun chooseIconPlate(style: Int) {
+        if (style !in PLATE_STYLES) return
+        iconPlate = style
+        app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putInt("icon_plate", style) }
+    }
+
+    fun chooseCarTiles(on: Boolean) {
+        carTilesOn = on
+        app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putBoolean("car_tiles", on) }
     }
 
     /** "host:port", or "host" for the default gateway port. */

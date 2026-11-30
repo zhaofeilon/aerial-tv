@@ -48,6 +48,7 @@ import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.BlendMode
@@ -171,6 +172,13 @@ fun AppTile(
     val reduced = LocalReducedMotion.current
     val scope = rememberCoroutineScope()
     val focusManager = LocalFocusManager.current
+    // What sits behind a logo (AerialSettings.iconPlate): nothing, a faint black tile drawn here, or
+    // the plate Aerial made in the app's own color. Only a tile whose art is a flat plate can be
+    // drawn either way; a picture (a TV banner) is always whole.
+    val bare = app.art.bare
+    val plateStyle = AerialSettings.iconPlate
+    val hidePlate = bare && plateStyle == AerialSettings.PLATE_CLEAR
+    val dimPlate = bare && plateStyle == AerialSettings.PLATE_DIM
 
     var focused by remember { mutableStateOf(false) }
     // Once per tile: a focused one drawn from its artwork before its face was made (issue #654).
@@ -257,7 +265,7 @@ fun AppTile(
     }
 
     Box(modifier.size(width, height)) {
-        if (showShadow && !AerialSettings.lite && DiagLayers.shows("shadow")) {
+        if (showShadow && !hidePlate && !AerialSettings.lite && DiagLayers.shows("shadow")) {
             // A lifted tile casts a soft shadow below it, as cards do on tvOS. The system's
             // elevation shadow is too faint to read on a TV; this one is baked, so it costs one
             // image draw while a tile is lifted.
@@ -450,15 +458,29 @@ fun AppTile(
                     // Lite: no sheen (a shader per frame) and no parallax on the focused tile.
                     val lite = AerialSettings.lite
                     scale(size.width / pw, size.height / ph, pivot = Offset.Zero) {
-                        val made = face(pw, ph)
-                        if (made != null) drawImage(made)
-                        else {
-                            // Cut to the outline here too, not only by the layer: Redmi X50 (MiTV-NSOP0,
-                            // Novatek, Android 9) showed the focused tile square-cornered as Back
-                            // started the screensaver (issue #654). Only until the face is made.
-                            if (!rawLogged[0] && (focused || lift > 0.01f)) { rawLogged[0] = true; DiagLog.i("tile ${app.label} drawn before its face, ${pw}x$ph") }
-                            clipPath(smoothRectPath(Rect(0f, 0f, pw.toFloat(), ph.toFloat()), Corner.toPx() * pw / size.width)) {
-                                drawImage(art.back, dstSize = IntSize(pw, ph), filterQuality = FilterQuality.Medium)
+                        if (dimPlate) {
+                            // The tile's shape in a faint black, no brand color: the logo over it, as
+                            // the head unit's own dock draws its icons. Ask for the face all the same,
+                            // so the cache is warm if the color plate is turned back on.
+                            face(pw, ph)
+                            drawRoundRect(
+                                color = Color.Black.copy(alpha = 0.34f),
+                                cornerRadius = CornerRadius(Corner.toPx(), Corner.toPx()),
+                            )
+                        } else if (hidePlate) {
+                            // No plate at all: the logo alone.
+                            face(pw, ph)
+                        } else {
+                            val made = face(pw, ph)
+                            if (made != null) drawImage(made)
+                            else {
+                                // Cut to the outline here too, not only by the layer: Redmi X50 (MiTV-NSOP0,
+                                // Novatek, Android 9) showed the focused tile square-cornered as Back
+                                // started the screensaver (issue #654). Only until the face is made.
+                                if (!rawLogged[0] && (focused || lift > 0.01f)) { rawLogged[0] = true; DiagLog.i("tile ${app.label} drawn before its face, ${pw}x$ph") }
+                                clipPath(smoothRectPath(Rect(0f, 0f, pw.toFloat(), ph.toFloat()), Corner.toPx() * pw / size.width)) {
+                                    drawImage(art.back, dstSize = IntSize(pw, ph), filterQuality = FilterQuality.Medium)
+                                }
                             }
                         }
                         art.fore?.let { fore ->
@@ -474,7 +496,7 @@ fun AppTile(
                             )
                         }
                     }
-                    if (lift > 0.01f && !lite) {
+                    if (lift > 0.01f && !lite && !hidePlate) {
                         // Light from above: a soft sheen across the top, brighter where the tile leans toward it.
                         val glintX = size.width * (0.3f + leanY.value / 7f * 0.25f)
                         val glint = RadialGradient(
@@ -484,7 +506,7 @@ fun AppTile(
                         drawRect(ShaderBrush(ComposeShader(glint, shape, PorterDuff.Mode.DST_IN)), blendMode = BlendMode.Screen)
                     }
                     // A focused tile's rim catches a little more light.
-                    if (lift > 0.01f) drawImage(rim, dstSize = full, alpha = 0.08f * lift)
+                    if (lift > 0.01f && !hidePlate) drawImage(rim, dstSize = full, alpha = 0.08f * lift)
                 }
             })
         }

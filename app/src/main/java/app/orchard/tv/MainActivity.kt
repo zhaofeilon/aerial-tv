@@ -80,6 +80,7 @@ import app.orchard.tv.wallpaper.PhoneServer
 import app.orchard.tv.wallpaper.Wallpapers
 import app.orchard.tv.system.BootOpen
 import app.orchard.tv.system.CecSwitch
+import app.orchard.tv.system.CarControl
 import app.orchard.tv.system.DiagLog
 import app.orchard.tv.system.FrameStats
 import app.orchard.tv.wallpaper.AerialFormats
@@ -1160,6 +1161,8 @@ class MainActivity : ComponentActivity() {
 
     /** Opens an app, growing it out of its tile. */
     private fun launch(app: AppEntry, bounds: Rect?) {
+        // A tile of one of the car's own switches: it sends a broadcast, there is no app to start.
+        app.carAction?.let { runCarAction(it); return }
         // Kids and Elders mode shows only its own tiles, and none while locked; this is the last word.
         if (Restricted.active && (app.key !in Restricted.allowed || Restricted.lock != null)) {
             DiagLog.i("kids: ${app.key} not opened")
@@ -1230,6 +1233,18 @@ class MainActivity : ComponentActivity() {
         packageManager.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), 0)
             .any { it.activityInfo.packageName == pkg }
     }.getOrDefault(false)
+
+    /** Does what a car-switch tile says: the light, the fuel cap or the mirrors, through CarControl. */
+    private fun runCarAction(action: String) {
+        when (action) {
+            "beam" -> CarControl.lowBeam(this)
+            "position" -> CarControl.positionLight(this)
+            "lights_off" -> CarControl.lightsOff(this)
+            "fuel_cap" -> CarControl.unlockFuelCap(this)
+            "mirrors" -> CarControl.toggleMirrors(this)
+        }
+        DiagLog.i("car tile: $action")
+    }
 
     private fun startStockLauncher(app: AppEntry): Boolean {
         val intent = app.launchIntent()

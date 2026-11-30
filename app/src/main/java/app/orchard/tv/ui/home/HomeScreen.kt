@@ -942,7 +942,8 @@ fun HomeScreen(
                             rowEnd = index % columns == columns - 1 || index == apps.lastIndex,
                             // On the glass plate only with every name shown (an earlier build showed
                             // the focused one alone there, but it sat oddly on the glass).
-                            showName = plate == null || index >= columns * metrics.shelfRows || plateNames,
+                            // A car switch already carries its name inside the tile.
+                            showName = (plate == null || index >= columns * metrics.shelfRows || plateNames) && app.carAction == null,
                             nameOnPlate = plate != null && index < columns * metrics.shelfRows,
                         )
                     }

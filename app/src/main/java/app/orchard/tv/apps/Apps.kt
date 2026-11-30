@@ -11,6 +11,8 @@ import app.orchard.tv.R
 import app.orchard.tv.guard.HomeGuardService
 import app.orchard.tv.system.CoocaaHome
 import app.orchard.tv.system.TvSource
+import app.orchard.tv.settings.AerialSettings
+import app.orchard.tv.ui.theme.Glyph
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.toArgb
 import kotlinx.coroutines.Dispatchers
@@ -48,6 +50,11 @@ data class AppEntry(
     val folder: Folder? = null,
     /** Set for a place inside a firmware app (AppCatalog.shortcuts); [packageName] is then its key. */
     val shortcut: Intent? = null,
+    /**
+     * Set for a switch of the car's own (lights, fuel cap, mirrors) rather than an app: tapping it
+     * sends that car-control broadcast (MainActivity.launch), so [component] is never started.
+     */
+    val carAction: String? = null,
 ) {
     val key: String get() = packageName
 
@@ -329,11 +336,43 @@ object AppCatalog {
                         }
                 }
             }.awaitAll().filterNotNull()
-        }.plus(shortcuts(context, pm)).also {
+        }.plus(shortcuts(context, pm)).plus(carEntries(context)).also {
             val now = android.os.SystemClock.uptimeMillis()
             lastTiming = longArrayOf(started, queried, now)
             loaded = it
             TileDiskCache.keepOnly(it.mapTo(HashSet()) { app -> app.packageName })
+        }
+    }
+
+    /**
+     * The car's own switches as tiles on Home (a head unit): 近光灯、示廓灯、关灯、油箱盖、后视镜。 Each is a
+     * broadcast to the car-control app ([app.orchard.tv.system.CarControl]), so nothing is started;
+     * the tile is the switch, the way the head unit's own panel draws it. Off from Personalize.
+     */
+    private fun carEntries(context: Context): List<AppEntry> {
+        if (!AerialSettings.carTilesOn) return emptyList()
+        data class Action(val key: String, val action: String, val label: Int, val glyph: Glyph)
+        val actions = listOf(
+            Action("car:beam", "beam", R.string.car_beam, Glyph.Sun),
+            Action("car:position", "position", R.string.car_position, Glyph.Antenna),
+            Action("car:lights_off", "lights_off", R.string.car_lights_off, Glyph.Power),
+            Action("car:fuel_cap", "fuel_cap", R.string.car_fuel_cap, Glyph.Bag),
+            Action("car:mirrors", "mirrors", R.string.car_mirrors, Glyph.Refresh),
+        )
+        val plateTop = 0xFF3A3A3C.toInt()
+        val plateBottom = 0xFF242426.toInt()
+        return actions.map { a ->
+            val label = context.getString(a.label)
+            AppEntry(
+                packageName = a.key,
+                label = label,
+                // Never started: [carAction] is what the tile does.
+                component = ComponentName(context.packageName, "app.orchard.tv.apps.CarAction"),
+                leanback = false,
+                removable = false,
+                art = TileArtFactory.forAction(plateTop, plateBottom, a.glyph, label),
+                carAction = a.action,
+            )
         }
     }
 
