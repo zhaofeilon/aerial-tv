@@ -107,7 +107,14 @@ object TileArtFactory {
      * little to spare; 222dp the 187dp one of four. Six a row stays at five's: it is smaller still.
      */
     fun fitColumns(): Boolean {
-        val dp = if (AerialSettings.homeColumns == 4) 222 else 176
+        val dp = when (AerialSettings.homeColumns) {
+            4 -> 222
+            5 -> 176
+            6 -> 147
+            8 -> 108
+            10 -> 84
+            else -> 68
+        }
         val w = (dp * density).roundToInt().coerceIn(352, 888)
         if (w == W) return false
         W = w
