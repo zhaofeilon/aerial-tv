@@ -118,8 +118,7 @@ object TileArtFactory {
         val w = (dp * density).roundToInt().coerceIn(352, 888)
         if (w == W) return false
         W = w
-        // Square: a tile is a rounded square on this screen, so its artwork is one too.
-        H = W
+        H = W * 9 / 16
         return true
     }
 
@@ -152,7 +151,7 @@ object TileArtFactory {
     fun fromBanner(banner: Drawable): TileArt {
         val src = (banner as? BitmapDrawable)?.bitmap
         val w = src?.width?.coerceAtMost(2 * W) ?: W
-        val h = w
+        val h = w * 9 / 16
         val back = createBitmap(w, h)
         Canvas(back).apply {
             drawColor(GRAPHITE_BOTTOM)
@@ -254,27 +253,27 @@ object TileArtFactory {
      * the car-control broadcast ([app.orchard.tv.system.CarControl]) rather than opening an app.
      */
     fun forAction(top: Int, bottom: Int, glyph: Glyph, label: String): TileArt {
-        // Plate, glyph and name in one picture: a switch of the car's own is a button, not an app
-        // icon, so it keeps its plate whichever plate style the apps take (AerialSettings.iconPlate).
-        val back = colorTile(top, bottom).also { bmp ->
-            val g = H * 0.42f
-            android.graphics.Canvas(bmp).apply {
-                save()
-                translate((W - g) / 2f, H * 0.30f - g / 2f)
-                CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, androidx.compose.ui.graphics.Canvas(this), Size(g, g)) {
-                    paintGlyph(glyph, Color.White, shadow = false)
-                }
-                restore()
-                val title = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = 0xFFFFFFFF.toInt(); textSize = H * 0.17f; textAlign = Paint.Align.CENTER
-                    typeface = android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD)
-                }
-                var shown = label
-                while (title.measureText(shown) > W * 0.86f && title.textSize > H * 0.11f) title.textSize *= 0.92f
-                drawText(shown, W / 2f, H * 0.85f, title)
+        val back = colorTile(top, bottom)
+        Canvas(back).apply {
+            val title = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = 0xFFFFFFFF.toInt(); textSize = H * 0.16f; textAlign = Paint.Align.CENTER
+                typeface = android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD)
             }
+            var shown = label
+            while (title.measureText(shown) > W * 0.88f && title.textSize > H * 0.1f) title.textSize *= 0.92f
+            drawText(shown, W / 2f, H * 0.84f, title)
         }
-        // No separate logo layer: `bare` stays false, so a car switch always keeps its plate.
+        // The glyph goes into the plate itself: a car switch is a button with its name inside, so
+        // it must not be cut down to the logo alone when the icon background is turned off.
+        val g = H * 0.42f
+        Canvas(back).apply {
+            save()
+            translate((W - g) / 2f, H * 0.30f - g / 2f)
+            CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, androidx.compose.ui.graphics.Canvas(this), Size(g, g)) {
+                paintGlyph(glyph, Color.White, shadow = false)
+            }
+            restore()
+        }
         return finish(back, null)
     }
 
@@ -356,7 +355,6 @@ object TileArtFactory {
     }
 
     fun fromIcon(icon: Drawable, recipe: TileRecipe? = null): TileArt {
-        if (recipe?.useIcon != false) squareIcon(icon)?.let { return it }
         if (recipe?.top == null && Build.VERSION.SDK_INT >= 26 && icon is AdaptiveIconDrawable && icon.foreground != null) adaptive(icon)?.let { return it }
         return plate(icon, recipe) ?: legacy(icon, recipe)
     }
@@ -884,36 +882,6 @@ object TileArtFactory {
     }
 
     /** [back] and [fore] are both tile-sized; the foreground is trimmed here. */
-    /**
-     * The app's own icon, whole, filling a square tile: what the head unit's dock draws at the
-     * bottom of its screen. A faint dark ground keeps an icon with a transparent background
-     * readable over a bright wallpaper; the rounded corners come from the tile itself.
-     */
-    private fun squareIcon(icon: Drawable): TileArt? = runCatching {
-        val bmp = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(bmp)
-        canvas.drawColor(0x4D000000)
-        val iw = icon.intrinsicWidth
-        val ih = icon.intrinsicHeight
-        if (iw <= 0 || ih <= 0) {
-            icon.setBounds(0, 0, W, H)
-        } else {
-            val aspect = iw.toFloat() / ih
-            if (aspect in 0.75f..1.35f) {
-                // Square-ish: fill the tile edge to edge, as the dock does.
-                icon.setBounds(0, 0, W, H)
-            } else {
-                // A wordmark or a very wide logo: keep all of it, but as large as it fits.
-                val scale = minOf(W.toFloat() / iw, H.toFloat() / ih) * 0.92f
-                val w = (iw * scale).roundToInt()
-                val h = (ih * scale).roundToInt()
-                icon.setBounds((W - w) / 2, (H - h) / 2, (W + w) / 2, (H + h) / 2)
-            }
-        }
-        icon.draw(canvas)
-        finish(bmp, null)
-    }.getOrNull()
-
     private fun finish(back: Bitmap, fore: Bitmap?, bare: Boolean = false): TileArt {
         val composed = if (fore == null) back else back.copy(Bitmap.Config.ARGB_8888, true).also {
             Canvas(it).drawBitmap(fore, 0f, 0f, null)

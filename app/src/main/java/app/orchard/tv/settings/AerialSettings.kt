@@ -200,7 +200,7 @@ object AerialSettings {
      * [PLATE_COLOR] the plate Aerial makes in the app's own color. A tile whose art is a picture —
      * a TV banner, a source with its name on it — is always drawn whole.
      */
-    var iconPlate by mutableIntStateOf(PLATE_DIM); private set
+    var iconPlate by mutableIntStateOf(PLATE_CLEAR); private set
 
     /**
      * The car's own switches (近光灯、示廓灯、关灯、油箱盖、后视镜) as tiles on Home, after the apps: the
@@ -328,7 +328,7 @@ object AerialSettings {
         ccLeft = prefs.getBoolean("cc_left", false)
         homeBottomInset = prefs.getInt("home_bottom_inset", 0).takeIf { it in HOME_BOTTOM_INSETS } ?: 0
         iconScale = prefs.getInt("icon_scale", 100).takeIf { it in ICON_SCALES } ?: 100
-        iconPlate = prefs.getInt("icon_plate", PLATE_DIM).takeIf { it in PLATE_STYLES } ?: PLATE_DIM
+        iconPlate = prefs.getInt("icon_plate", PLATE_CLEAR).takeIf { it in PLATE_STYLES } ?: PLATE_CLEAR
         carTilesOn = prefs.getBoolean("car_tiles", true)
         vehicleGateway = prefs.getString("vehicle_gateway", null) ?: "192.168.1.1:30086"
         vehicleTireDids = didsOf(prefs.getString("vehicle_tire_dids", null))
