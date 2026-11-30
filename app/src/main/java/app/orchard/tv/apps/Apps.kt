@@ -272,6 +272,9 @@ object AppCatalog {
      */
     suspend fun load(context: Context, first: ((installed: Set<String>) -> Set<String>)? = null): List<AppEntry> = withContext(Dispatchers.Default) {
         val started = android.os.SystemClock.uptimeMillis()
+        // White logos only sit on the app's own color plate; with the plate clear or dim the icons
+        // keep their own colors (see TileArtFactory.unified).
+        TileArtFactory.unified = AerialSettings.iconPlate == AerialSettings.PLATE_COLOR
         TileDiskCache.init(context)
         val pm = context.packageManager
         // Its own label names the firmware rather than what it is ("T-UI" on TCL MT5879).

@@ -123,10 +123,12 @@ object TileArtFactory {
     }
 
     /**
-     * Icons drawn in Aerial's one look ([unify]) rather than in their own colors. Banners are
-     * the app's own art for TV and are left as they are.
+     * Icons drawn in Aerial's one look ([unify]) rather than in their own colors: a white logo over
+     * the app's color plate. Only then — a tile with no plate behind it (AerialSettings.iconPlate
+     * clear or dim) keeps the icon's own colors, or every logo would be a white silhouette.
+     * Banners are the app's own art for TV and are left as they are.
      */
-    @Volatile var unified = true
+    @Volatile var unified = false
 
     /** How large a logo is, as the side of the square of the same area, in tile heights. */
     private const val LOGO = 0.5f
