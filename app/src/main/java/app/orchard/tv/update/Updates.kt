@@ -90,7 +90,11 @@ object Updates {
         started = true
         appContext = context.applicationContext
         prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        available = prefs.getString("latest", null)?.takeIf { newer(it, current) }
+        // Local build: release checks are off, and the version a previous build cached must not
+        // come back on its own either (it would still name a newer release under the panel).
+        available = if (RELEASE_CHECKS_OFF) null else
+            prefs.getString("latest", null)?.takeIf { newer(it, current) }
+        if (RELEASE_CHECKS_OFF) Log.i(TAG, "release checks off; cached=${prefs.getString("latest", null)}")
         checker = UpdateCheck(
             scope = scope,
             lastSuccess = { prefs.getLong("checked_at", 0) },
