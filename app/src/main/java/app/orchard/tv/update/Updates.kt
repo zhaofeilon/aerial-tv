@@ -67,6 +67,7 @@ object Updates {
 
     /** The newer release's version, or null when this is the latest (or nothing is known yet). */
     var available by mutableStateOf<String?>(null); private set
+    private const val RELEASE_CHECKS_OFF = true
 
     /**
      * What the update brings: each release after this one up to [available], newest first. Empty
@@ -118,6 +119,8 @@ object Updates {
         maxAgeMs: Long = UpdateCheck.MAX_AGE_MS,
         networkCameUp: Boolean = false,
     ) {
+        // Local build: release checks are off, so nothing in the UI ever names a newer version.
+        if (RELEASE_CHECKS_OFF) return
         checker?.check(force, maxAgeMs, networkCameUp, when {
             force -> "forced"
             networkCameUp -> "network"
