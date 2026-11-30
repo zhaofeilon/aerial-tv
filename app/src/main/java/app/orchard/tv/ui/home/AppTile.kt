@@ -175,7 +175,9 @@ fun AppTile(
     // What sits behind a logo (AerialSettings.iconPlate): nothing, a faint black tile drawn here, or
     // the plate Aerial made in the app's own color. Only a tile whose art is a flat plate can be
     // drawn either way; a picture (a TV banner) is always whole.
-    val bare = app.art.bare
+    // A tile that has a logo layer of its own (Aerial's plate, or an icon's foreground) can be drawn
+    // as the logo alone; one that is a picture (a TV banner, a source's tile) has no layer to keep.
+    val bare = app.art.fore != null
     val plateStyle = AerialSettings.iconPlate
     val hidePlate = bare && plateStyle == AerialSettings.PLATE_CLEAR
     val dimPlate = bare && plateStyle == AerialSettings.PLATE_DIM
