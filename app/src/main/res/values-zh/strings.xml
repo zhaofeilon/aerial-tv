@@ -155,6 +155,8 @@
     <string name="st_icon_size">图标大小</string>
     <string name="st_icon_size_hint">应用图标的大小，屏幕看着近就调小一点。</string>
     <string name="st_vehicle">车况卡片</string>
+    <string name="st_bt_drop">蓝牙自动断开</string>
+    <string name="st_bt_drop_hint">车机或手机每次把蓝牙音频连上，Aerial 立刻断开（音乐和通话两条链路都断）。蓝牙本身和配对都保持，不用手动点。</string>
     <string name="st_vehicle_hint">在桌面上显示电量与四轮胎压，数据从车机网关读取。</string>
     <string name="vehicle_soc">电量</string>
     <string name="vehicle_tp">胎压</string>

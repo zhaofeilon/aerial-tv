@@ -156,6 +156,8 @@
     <string name="st_icon_size">Icon Size</string>
     <string name="st_icon_size_hint">How big the apps are; smaller suits a screen watched close up.</string>
     <string name="st_vehicle">Car Card</string>
+    <string name="st_bt_drop">Drop Bluetooth links</string>
+    <string name="st_bt_drop_hint">Whenever the car or the phone brings its Bluetooth audio link up, Aerial drops it again (music and calls). Bluetooth stays on and the pairing stays; nothing has to be tapped.</string>
     <string name="st_vehicle_hint">The battery’s charge and the tyre pressures on Home, read from the car’s own gateway.</string>
     <string name="vehicle_soc">Charge</string>
     <string name="vehicle_tp">Tyres</string>

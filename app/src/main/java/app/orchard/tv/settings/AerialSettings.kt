@@ -1,5 +1,7 @@
 package app.orchard.tv.settings
 
+import app.orchard.tv.system.BluetoothLinkGuard
+
 import android.content.Context
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -228,6 +230,12 @@ object AerialSettings {
     var showCarStatus by mutableStateOf(true); private set
 
     /**
+     * Drop the phone's Bluetooth audio link (music and calls) the moment the car brings it up, so
+     * nothing has to be tapped on Home. Bluetooth itself stays on (BluetoothLinkGuard).
+     */
+    var autoDropBluetoothLink by mutableStateOf(true); private set
+
+    /**
      * The time over Aerial's aerial and photo screensavers (issue #240: TCL's firmware puts its own
      * clock over the system screensaver). The clock screensaver is the clock and keeps it.
      */
@@ -320,6 +328,7 @@ object AerialSettings {
         wallpaperAlwaysMoves = prefs.getBoolean("wallpaper_always_moves", false)
         showWeather = prefs.getBoolean("show_weather", true)
         showCarStatus = prefs.getBoolean("show_car_status", true)
+        autoDropBluetoothLink = prefs.getBoolean("bt_auto_drop", true)
         screensaverClock = prefs.getBoolean("screensaver_clock", true)
         screensaverCaption = prefs.getBoolean("screensaver_caption", true)
         // Before 1.28 this was on or off; on meant whichever sounds Aerial played.
@@ -490,6 +499,12 @@ object AerialSettings {
     fun chooseShowCarStatus(on: Boolean) {
         showCarStatus = on
         app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putBoolean("show_car_status", on) }
+    }
+
+    fun chooseAutoDropBluetoothLink(on: Boolean) {
+        autoDropBluetoothLink = on
+        app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putBoolean("bt_auto_drop", on) }
+        BluetoothLinkGuard.sync(app)
     }
 
     fun chooseScreensaverClock(on: Boolean) {

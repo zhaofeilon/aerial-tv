@@ -268,6 +268,11 @@ fun WallpaperSheet(
                         AerialSettings.vehicleHud, AerialSettings::chooseVehicleHud,
                     )
                     Choices(
+                        R.string.st_bt_drop, stringResource(R.string.st_bt_drop_hint), note,
+                        listOf(false to R.string.st_off, true to R.string.st_on),
+                        AerialSettings.autoDropBluetoothLink, AerialSettings::chooseAutoDropBluetoothLink,
+                    )
+                    Choices(
                         R.string.st_plate, stringResource(R.string.st_plate_hint), note,
                         listOf(true to R.string.st_plate_glass, false to R.string.st_plate_none),
                         AerialSettings.homePlate, AerialSettings::chooseHomePlate,
