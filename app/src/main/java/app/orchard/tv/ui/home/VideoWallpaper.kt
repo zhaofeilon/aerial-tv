@@ -175,6 +175,18 @@ fun VideoWallpaper(
                     showing = isPlaying && rendered
                 }
 
+                // A film that ran to its end stayed on its last frame instead of starting again
+                // (the owner, 2026-12-01): repeat is set, yet on this chip the repeat did not bring
+                // the decoder back. Start it from the top ourselves, and keep repeating.
+                override fun onPlaybackStateChanged(playbackState: Int) {
+                    if (playbackState != Player.STATE_ENDED) return
+                    DiagLog.i("video wallpaper reached its end: again from the top")
+                    repeatMode = Player.REPEAT_MODE_ALL
+                    seekToDefaultPosition()
+                    prepare()
+                    playWhenReady = true
+                }
+
                 override fun onVideoSizeChanged(videoSize: VideoSize) {
                     if (videoSize.width <= 0 || videoSize.height <= 0) return
                     val turned = (videoFormat?.rotationDegrees ?: 0) % 180 != 0
