@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -739,7 +740,10 @@ private fun <T> Choices(
     var focusedValue by remember { mutableStateOf<T?>(null) }
     val rowHint = if (hintOf != null) hintOf(focusedValue ?: current) else hint
     SettingRow(label, rowHint, note, first) {
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
             options.forEachIndexed { index, (value, text) ->
                 Chip(
                     if (text is Int) stringResource(text) else text.toString(),

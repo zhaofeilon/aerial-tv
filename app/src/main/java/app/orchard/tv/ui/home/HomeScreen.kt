@@ -327,6 +327,9 @@ private const val FILM_SAVER_WAIT_MS = 10_000L
 /** How long the large clock's time takes back from the screensaver's corner (ShelfClock waits for it). */
 internal const val CLOCK_BACK_MS = 1000
 
+/** 空白处连点三次开屏幕保护：三下之间最长隔这么久。 */
+private const val TripleTapMs = 1200L
+
 /** How long Control Center takes to come in before a picture of Home stands in for it. */
 private const val HOME_SHOT_AFTER_MS = 450L
 
@@ -745,7 +748,27 @@ fun HomeScreen(
                     },
                 )
                 // While moving an app, a tap on empty space ends the move, as OK does.
-                .pointerInput(Unit) { detectTapGestures { if (movingNow != null) vm.endMove() } }
+                // 车机上没有遥控器：空白处连点三次 = 开屏幕保护。
+                .pointerInput(movingNow, overlay, vm.screensaverVisible) {
+                    var taps = mutableListOf<Long>()
+                    detectTapGestures { _ ->
+                        if (movingNow != null) {
+                            vm.endMove()
+                            return@detectTapGestures
+                        }
+                        if (overlay != Overlay.None || vm.screensaverVisible) {
+                            taps.clear()
+                            return@detectTapGestures
+                        }
+                        val at = android.os.SystemClock.uptimeMillis()
+                        taps = taps.filter { at - it <= TripleTapMs }.toMutableList()
+                        taps.add(at)
+                        if (taps.size >= 3) {
+                            taps.clear()
+                            onStartScreensaver()
+                        }
+                    }
+                }
                 // Two fingers sliding sideways step through the wallpapers, as a phone's pages do.
                 // Watched on the Initial pass and never consumed, so one finger still launches an
                 // app and drags the grid as before; off while a panel or folder is open, an app is

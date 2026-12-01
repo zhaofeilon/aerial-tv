@@ -193,8 +193,8 @@ object AerialSettings {
      */
     var nameScale by mutableIntStateOf(80); private set
 
-    /** 名字字号的几档。 */
-    val NAME_SCALES = listOf(80, 100, 120)
+    /** 名字字号的几档：40%~120%，每 10% 一档，够细也不用自定义输入。 */
+    val NAME_SCALES = listOf(40, 50, 60, 70, 80, 90, 100, 110, 120)
 
     /** Behind a logo: nothing, a faint black tile, or the app's own color plate. */
     val PLATE_CLEAR = 0

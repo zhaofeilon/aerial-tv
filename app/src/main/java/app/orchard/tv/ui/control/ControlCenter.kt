@@ -494,8 +494,13 @@ private fun MainPage(
                 }
             }
             // 和能源模式用同一套三列：整行铺满、8dp 间距、每格等权，圆钮在格里居中。
-            // 这样上下两排的按钮正好落在三档药丸的中线上，看着是一套栅格。
-            Column {
+            // 车机上按钮多（Wi-Fi/热点/蓝牙 + 5 个车控 + 后视镜 + 深浅色 = 9 个）：
+            // 只露两排，第三排起按住上下滑动看。
+            Column(
+                Modifier
+                    .heightIn(max = 186.dp)
+                    .verticalScroll(rememberScrollState()),
+            ) {
                 val rows = (actions.size + 2) / 3
                 for (row in 0 until rows) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -510,18 +515,7 @@ private fun MainPage(
             }
 
         Spacer(Modifier.height(12.dp))
-        // The screensaver, one press from here: its picture and timing live in Personalize, and
-        // reaching them took four presses on a car head unit. The sound and brightness sliders are
-        // gone: the car has its own keys for both, and its firmware answers neither (#2150).
-        MenuRow(
-            Glyph.Moon,
-            stringResource(R.string.cc_screensaver),
-            onClick = {
-                vm.overlay = Overlay.None
-                onStartScreensaver()
-            },
-        )
-
+        // 屏幕保护这一项在零跑车机上不需要：桌面空白处连点三次直接开（HomeScreen）。
         Spacer(Modifier.height(6.dp))
         // A parent left Kids and Elders mode: one press back into it, no PIN.
         if (Restricted.enabled && Restricted.suspended) {
@@ -555,11 +549,7 @@ private fun MainPage(
             MenuRow(Glyph.Download, stringResource(R.string.cc_self_compile), onClick = { SelfCompile.run(context, auto = false) })
         }
 
-        // Installed from the APK alone: how to finish, on the TV or with a computer.
-        if (vm.homeStatus == HomeStatus.NotDefault) {
-            MenuRow(Glyph.Shield, stringResource(R.string.cc_setup_title), onClick = { vm.overlay = Overlay.ControlCenter(CcPage.Setup) }, trailing = "›")
-        }
-
+        // 「设为主屏幕」也去掉了：车机固定用 Aerial 当桌面，这条只会占地方。
         // Only when there is a new version (issue #1606): the version, the home status and the
         // update check live at the bottom of Personalize, so this page holds controls only.
         Updates.available?.let { latest ->
