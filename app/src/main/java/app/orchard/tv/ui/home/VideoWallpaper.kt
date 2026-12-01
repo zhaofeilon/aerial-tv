@@ -108,6 +108,9 @@ internal object VideoSaverFrames {
     }
 }
 
+/** 换片段后等首帧的最长时间：等不到就当解码器在放，把画面放回来（车机 VP9 上没有首帧回调）。 */
+private const val FIRST_FRAME_WATCHDOG_MS = 1200L
+
 @Composable
 fun VideoWallpaper(
     moving: Boolean,
@@ -197,6 +200,10 @@ fun VideoWallpaper(
                 override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
                     val id = mediaItem?.mediaId ?: return
                     filmShapes[id]?.let { shape = it; videoScalingMode = scalingFor(it) }
+                    // 循环回开头（REPEAT）不是新片段：解码器没有 flush，就不会再发
+                    // onRenderedFirstFrame，把画面压回静态图后没人把它放回来，车机上就停在最后一帧
+                    // 那张糊图上（用户反馈，2026-12-01）。循环直接跳过下面这些。
+                    if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT) return
                     // A new film shows black on the video plane until its first frame decodes, and a
                     // 4K one takes about a second: the picture goes back in front of the film, and
                     // the film fades in over it once a frame is in (onRenderedFirstFrame, shown).
@@ -204,7 +211,16 @@ fun VideoWallpaper(
                     if (reason != Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED) {
                         rendered = false
                         showing = false
-                        scope.launch { cover.animateTo(0f, tween(220, easing = Motion.EaseOut)) }
+                        // 同一台解码器上换片段也可能复用 codec、同样没有首帧回调：给一次兜底，
+                        // 一秒后还在播就把画面放回来，别一直停在首帧的静态图上。
+                        scope.launch {
+                            delay(FIRST_FRAME_WATCHDOG_MS)
+                            if (!showing && player?.isPlaying == true) {
+                                DiagLog.i("video wallpaper: no first-frame event, the film shows anyway")
+                                rendered = true
+                                showing = true
+                            }
+                        }
                     }
                     if (copyGlassPossible || reason == Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED) return
                     scope.launch {
