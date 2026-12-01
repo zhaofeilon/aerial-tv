@@ -29,7 +29,6 @@ import androidx.media3.common.Player
 import androidx.media3.common.VideoSize
 import androidx.media3.exoplayer.ExoPlayer
 import app.orchard.tv.ui.components.FilmSlot
-import app.orchard.tv.settings.AerialSettings
 import app.orchard.tv.system.DiagLog
 import app.orchard.tv.ui.theme.Motion
 import app.orchard.tv.wallpaper.AerialStream
@@ -129,14 +128,9 @@ fun VideoWallpaper(
     var showing by remember { mutableStateOf(false) }
     // The film's width over its height as shown (turned upright), 0 until its first frame says.
     var shape by remember { mutableStateOf(Wallpapers.videoSpot()?.first?.let { filmShapes[it] }) }
-    var idle by remember { mutableStateOf(false) }
-    LaunchedEffect(lastInputAt, moving) {
-        idle = false
-        if (!moving) return@LaunchedEffect
-        delay(START_AFTER_MS)
-        idle = true
-    }
-    val play = moving && (idle || AerialSettings.wallpaperAlwaysMoves) || hold
+    // The owner's own film loops by itself while Home is in sight: no 10 s idle wait, and a key
+    // no longer holds it still (asked for looping, 2026-12-01). The aerials keep the wait (LiveWallpaper).
+    val play = moving && keep || hold
     val keepNow by rememberUpdatedState(keep)
     val behindAppNow by rememberUpdatedState(behindApp)
     val standInNow by rememberUpdatedState(standIn)
@@ -337,7 +331,7 @@ fun VideoWallpaper(
             // opened at its spot from before (TCL MT5879: 17 s into the film, the dream at 38 s).
             if (player == null) VideoSaverFrames.apply()
             val p = player ?: open()?.also { player = it; home.player = it } ?: return@LaunchedEffect
-            DiagLog.i("video wallpaper starts (${p.currentMediaItem?.mediaId} at ${p.currentPosition} ms, idle $idle)")
+            DiagLog.i("video wallpaper starts (${p.currentMediaItem?.mediaId} at ${p.currentPosition} ms, looping)")
             afterSleep(p, "video wallpaper")
             Wallpapers.dropFilmFrost()
             if (p.playbackState == Player.STATE_IDLE) p.prepare()
