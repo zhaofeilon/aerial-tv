@@ -430,34 +430,8 @@ fun WallpaperSheet(
                     SettingRow(R.string.wp_weather_city, null, note, first = true) { WeatherValue() }
                 }
 
-                // About Aerial, last (issue #1606): Control Center shows only a new version.
-                Spacer(Modifier.height(22.dp))
-                SectionTitle(R.string.cc_about)
-                Group(stringResource(R.string.cc_about_version, Updates.current) + " · " + BuildConfig.FLAVOR) { note ->
-                    val latest = Updates.available
-                    SettingRow(R.string.cc_about_update, null, note, first = true) {
-                        // Now the last row that takes focus: bring the note under it into view too.
-                        Box(Modifier.onFocusChanged { if (it.hasFocus) scope.launch { scroll.animateScrollTo(scroll.maxValue) } }) {
-                            ActionChip(
-                                latest?.let { stringResource(R.string.cc_update_to, it) } ?: stringResource(R.string.cc_about_latest),
-                                Glyph.ChevronRight,
-                                // Nothing newer known: look again now.
-                                onClick = { if (latest != null) onUpdate() else Updates.checkIfStale(force = true) },
-                            )
-                        }
-                    }
-                    val (dot, label) = when (homeStatus) {
-                        HomeStatus.Default -> Palette.Green to R.string.cc_home_default
-                        HomeStatus.Guarded -> Palette.Green to R.string.cc_home_guarded
-                        HomeStatus.NotDefault -> Palette.Orange to R.string.cc_home_not_default
-                    }
-                    // Not a control: shown as a row of the group, without focus.
-                    Box(Modifier.padding(start = 18.dp).fillMaxWidth().height(1.dp).background(Palette.Hairline))
-                    Row(Modifier.fillMaxWidth().height(58.dp).padding(start = 18.dp, end = 24.dp), verticalAlignment = Alignment.CenterVertically) {
-                        BasicText(stringResource(label), style = Type.Body, modifier = Modifier.weight(1f), maxLines = 1)
-                        Box(Modifier.size(10.dp).clip(CircleShape).background(dot))
-                    }
-                }
+                // 车机：不再显示「关于 Aerial」（软件更新 / 是否默认桌面 / 版本号）——
+                // 这是给电视用户看的，车机上只是噪音。
                 Spacer(Modifier.height(24.dp))
             }
             Spacer(Modifier.width(28.dp))
