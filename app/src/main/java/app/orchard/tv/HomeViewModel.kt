@@ -515,12 +515,15 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
     var noticeGlyph by mutableStateOf(Glyph.Power); private set
     private var noticeJob: Job? = null
 
+    /** How long [notify]'s line stays: 2 s, enough to read and not in the way (it was 4 s). */
+    private val noticeMs = 2000L
+
     fun notify(text: String, glyph: Glyph = Glyph.Power) {
         notice = text
         noticeGlyph = glyph
         noticeJob?.cancel()
         noticeJob = viewModelScope.launch {
-            delay(4000)
+            delay(noticeMs)
             notice = null
         }
     }
