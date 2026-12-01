@@ -199,10 +199,15 @@ fun AppTile(
     var longPressJob by remember { mutableStateOf<Job?>(null) }
     var longFired by remember { mutableStateOf(false) }
     var menuPressed by remember { mutableStateOf(false) }
+    // 拖动回调每次都现取：pointerInput 的 key 里不能放 lambda（换位会重组，key 一变手势就断，
+    // 于是「一次只能挪一格」）。
+    val dragEnabled = onDrag != null
+    val dragStartNow by rememberUpdatedState(onDragStart)
+    val dragByNow by rememberUpdatedState(onDrag)
+    val dragEndNow by rememberUpdatedState(onDragEnd)
     // 拖动换位：dragging 期间长按菜单先等着，松手没动才弹（按住就拖 = 换位，按住不动 = 菜单）。
     var dragging by remember { mutableStateOf(false) }
     var dragged by remember { mutableStateOf(Offset.Zero) }
-    var menuJob by remember { mutableStateOf<Job?>(null) }
     val click by rememberUpdatedState(onClick)
     val longPress by rememberUpdatedState(onLongPress)
 
@@ -425,39 +430,33 @@ fun AppTile(
                             pressed = false
                             runCatching { focusRequester.requestFocus() }
                             Sounds.select()
-                            // 能拖动时菜单晚 0.2 秒再弹：按住就拖的，这 0.2 秒内已经开拖了，菜单不出来。
-                            if (onDrag == null) longPress(bounds) else {
-                                menuJob?.cancel()
-                                menuJob = scope.launch {
-                                    delay(200)
-                                    if (!dragging) longPress(bounds)
-                                }
-                            }
+                            // 车机上能拖动换位，长按不再弹那个菜单（改名/换图标/隐藏去手机网页做）：
+                            // 弹窗会在拖起来的一瞬间冒出来，最烦的就是这个。
+                            if (!dragEnabled) longPress(bounds)
                         },
                     )
                 }
                 // 按住 0.5 秒后手指一移动就换位；换位时吃掉事件，tap 也就不会误开 app。
-                .pointerInput(enabled, onDrag) {
-                    if (!enabled || onDrag == null) return@pointerInput
+                .pointerInput(enabled, dragEnabled) {
+                    if (!enabled || !dragEnabled) return@pointerInput
                     detectDragGesturesAfterLongPress(
                         onDragStart = {
-                            menuJob?.cancel()
                             dragging = true
                             dragged = Offset.Zero
-                            onDragStart?.invoke()
+                            dragStartNow?.invoke()
                         },
                         onDrag = { change, amount ->
                             change.consume()
                             dragged += amount
-                            onDrag?.invoke(dragged)
+                            dragByNow?.invoke(dragged)
                         },
                         onDragEnd = {
                             dragging = false
-                            onDragEnd?.invoke()
+                            dragEndNow?.invoke()
                         },
                         onDragCancel = {
                             dragging = false
-                            onDragEnd?.invoke()
+                            dragEndNow?.invoke()
                         },
                     )
                 }
