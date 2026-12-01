@@ -1292,24 +1292,8 @@ fun HomeScreen(
             onDismiss = { closeMenu() },
         )
 
-        // Over an open folder too, where an app can move as well (issue #1344).
-        AnimatedVisibility(
-            visible = moving != null,
-            enter = fadeIn(tween(200, easing = Motion.EaseOut)) + slideInVertically(tween(260, easing = Motion.EaseOut)) { it / 2 },
-            exit = fadeOut(tween(150, easing = Motion.EaseOut)) + slideOutVertically(tween(150, easing = Motion.EaseOut)) { it / 2 },
-            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 28.dp + AerialSettings.homeBottomInset.dp),
-        ) {
-            // Screens that can be touched also say how to move with a finger.
-            val touch = LocalConfiguration.current.touchscreen != Configuration.TOUCHSCREEN_NOTOUCH
-            BasicText(
-                stringResource(if (touch) R.string.move_hint_touch else R.string.move_hint),
-                style = Type.Body,
-                modifier = Modifier
-                    .liquidGlass(20.dp)
-                    .height(40.dp)
-                    .padding(horizontal = 20.dp, vertical = 10.dp),
-            )
-        }
+        // 移动时屏幕底下那块提示（「用方向键移动…点一下要放的位置」）不画了：它正好压住桌面
+        // 下半屏的空位，用户要求去掉。手指拖着图标走、点哪儿放哪儿本来就是直觉操作，不需要教。
 
         KidsSetupSheet(
             visible = overlay is Overlay.Kids,
