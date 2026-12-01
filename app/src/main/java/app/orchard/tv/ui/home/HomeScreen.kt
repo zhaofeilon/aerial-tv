@@ -201,14 +201,16 @@ private class GridMetrics(screenW: Dp, screenH: Dp, val columns: Int, oneRow: Bo
     // 方块图标 + 下面一行名字，像手机桌面那样排。
     val tileH = tileW
 
-    /** 每行 [columns] 个时，摊开占满一行的间距；图标本身不变。 */
-    private val rowW = minOf(screenW - margin * 2, tileW * columns)
+    /** 每行 [columns] 个时，把余下的宽度全分给间距；图标本身不变。 */
     private val slack = (screenW - margin * 2 - tileW * columns).coerceAtLeast(0.dp)
     val gapX = if (columns > 1) (slack / (columns - 1)).coerceAtLeast(4.dp) else 0.dp
     val pitchX = tileW + gapX
 
-    /** 整排宽 [rowW] 时左边留的空白，让整排居中；不用 [columns] 撑满。 */
-    private val rowLeft = (screenW - rowW) / 2f
+    /** 整排的实际宽度：图标 + 它们之间的间距（含间距，不能只算图标）。 */
+    private val rowW = tileW * columns + gapX * (columns - 1)
+
+    /** 左边起点：放得下就从左留 [margin] 排到右边，放不下（列数太多）也仍然从左边开始。 */
+    private val rowLeft = maxOf((screenW - rowW) / 2f, margin)
     val slotInset = 0.dp
 
     /** 词板（搁板底板）的左沿，与整排左右对齐。 */
