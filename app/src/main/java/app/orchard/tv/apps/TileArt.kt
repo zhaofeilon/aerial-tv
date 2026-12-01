@@ -255,6 +255,8 @@ object TileArtFactory {
         label: String,
         /** 底板浅的时候字形要深色，否则白字压在白板上看不见。 */
         glyphColor: Color = Color.White,
+        /** 透明底板时给字形加投影，免得白字形压在浅色壁纸上糊掉。 */
+        shadow: Boolean = false,
     ): TileArt {
         // No name inside the plate: it goes under the tile with every other name, so the glyph
         // sits centred in the plate instead of up above room for the text.
@@ -263,7 +265,17 @@ object TileArtFactory {
         val fore = layer {
             translate((W - g) / 2f, (H - g) / 2f)
             CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, androidx.compose.ui.graphics.Canvas(this), Size(g, g)) {
-                paintGlyph(glyph, glyphColor, shadow = false)
+                if (shadow) {
+                    // 透明底板上只有字形，白字形压在浅色壁纸上看不清：先在自己下面垫两层
+                    // 深色副本（越靠下越淡），读起来就像手机桌面上的白色图标。
+                    val drop = g * 0.03f
+                    for ((dy, a) in listOf(drop * 2.2f to 0.30f, drop to 0.45f)) {
+                        drawContext.transform.translate(0f, dy)
+                        paintGlyph(glyph, Color.Black.copy(alpha = a), false)
+                        drawContext.transform.translate(0f, -dy)
+                    }
+                }
+                paintGlyph(glyph, glyphColor, shadow)
             }
         }
         return finish(back, fore)
@@ -337,7 +349,10 @@ object TileArtFactory {
     }
 
     /** Aerial's own tile color: a diagonal gradient with soft light from the top left. */
-    private fun colorTile(top: Int, bottom: Int): Bitmap = layer {
+    private fun colorTile(top: Int, bottom: Int): Bitmap = if (android.graphics.Color.alpha(top) == 0 && android.graphics.Color.alpha(bottom) == 0) {
+        // 透明底板：整块空的，只剩字形。
+        layer { }
+    } else layer {
         drawRect(0f, 0f, W.toFloat(), H.toFloat(), Paint().apply {
             shader = LinearGradient(0f, 0f, W * 0.4f, H.toFloat(), top, bottom, Shader.TileMode.CLAMP)
         })

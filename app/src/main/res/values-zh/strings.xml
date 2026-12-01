@@ -206,6 +206,12 @@
     <string name="st_home_standard">双排</string>
     <string name="st_home_one_row">单排</string>
     <string name="st_home_layout_hint">单排：只显示第一排，放在屏幕下方，露出更多壁纸，比如家庭合照。双排：下面露出第二排。按下键看其余 App。</string>
+    <string name="st_home_fill">铺满</string>
+    <string name="st_car_style">车控样式</string>
+    <string name="st_car_style_hint">车控快捷块的底板：透明只有字形、浅色和车机面板一致、深色是白字压深灰板。</string>
+    <string name="st_car_style_clear">透明</string>
+    <string name="st_car_style_light">浅色</string>
+    <string name="st_car_style_dark">深色</string>
     <string name="st_plate">第一排底板</string>
     <string name="st_plate_hint">第一排下面垫一块磨砂玻璃，像 Apple TV 一样；或者让 App 直接放在壁纸上。</string>
     <string name="st_plate_glass">玻璃</string>

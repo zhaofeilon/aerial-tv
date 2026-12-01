@@ -50,6 +50,15 @@ enum class UiSounds(val key: String) {
  * stays at 60 Hz: for TVs whose GPU cannot keep up (issues #232, #354). Auto is Lite on a low-end
  * TV (DeviceClass) and Full elsewhere.
  */
+/** 车控快捷块的底板：透明（只有字形，直接浮在壁纸上）、浅色、深色。 */
+enum class CarTileStyle(val key: String) {
+    Clear("clear"), Light("light"), Dark("dark");
+
+    companion object {
+        fun of(key: String?) = entries.firstOrNull { it.key == key } ?: Light
+    }
+}
+
 enum class Effects(val key: String) {
     Auto("auto"), Full("full"), Lite("lite");
 
@@ -217,6 +226,12 @@ object AerialSettings {
      */
     var carTilesOn by mutableStateOf(true); private set
 
+    /** 车控快捷块的底板样式；[carTilesOn] 关掉时一起不显示。 */
+    var carTileStyle by mutableStateOf(CarTileStyle.Light); private set
+
+    /** 桌面铺满整屏：图标从顶上往下排，整块屏幕都能放图标，不再只挤在最低一排。 */
+    var fillHome by mutableStateOf(false); private set
+
     /** Where that gateway listens, "host:port"; the C11 answers on 192.168.1.1:30086. */
     var vehicleGateway by mutableStateOf("192.168.1.1:30086"); private set
 
@@ -349,6 +364,8 @@ object AerialSettings {
         // 车机上不再选「图标背景」：默认就是彩色的底板（关掉旧设置里存的 clear/dim）。
         iconPlate = PLATE_COLOR
         carTilesOn = prefs.getBoolean("car_tiles", true)
+        carTileStyle = CarTileStyle.of(prefs.getString("car_tile_style", null))
+        fillHome = prefs.getBoolean("home_fill", false)
         vehicleGateway = prefs.getString("vehicle_gateway", null) ?: "192.168.1.1:30086"
         vehicleTireDids = didsOf(prefs.getString("vehicle_tire_dids", null))
         largeClock = prefs.getBoolean("large_clock", false)
@@ -486,6 +503,22 @@ object AerialSettings {
     fun chooseCarTiles(on: Boolean) {
         carTilesOn = on
         app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putBoolean("car_tiles", on) }
+    }
+
+    fun chooseCarTileStyle(kind: CarTileStyle) {
+        carTileStyle = kind
+        app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putString("car_tile_style", kind.key) }
+    }
+
+    fun chooseFillHome(on: Boolean) {
+        fillHome = on
+        app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putBoolean("home_fill", on) }
+    }
+
+    /** Personalize's 布局: 0 双排, 1 单排, 2 铺满. */
+    fun chooseHomeLayout(layout: Int) {
+        chooseFillHome(layout == 2)
+        chooseOneRowHome(layout != 0)
     }
 
     /** "host:port", or "host" for the default gateway port. */

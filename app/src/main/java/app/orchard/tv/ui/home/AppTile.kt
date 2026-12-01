@@ -98,6 +98,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import app.orchard.tv.settings.AerialSettings
+import app.orchard.tv.settings.CarTileStyle
 import app.orchard.tv.settings.FocusStyle
 import app.orchard.tv.system.Sounds
 import app.orchard.tv.ui.components.isSelect
@@ -188,7 +189,10 @@ fun AppTile(
     // as the logo alone; one that is a picture (a TV banner, a source's tile) has no layer to keep.
     val bare = app.art.fore != null
     val plateStyle = AerialSettings.iconPlate
-    val hidePlate = bare && plateStyle == AerialSettings.PLATE_CLEAR
+    // 车控块的「透明」样式：底板本身就是空的，瓷砖这里也不能再补一层板（那层板会带一圈
+    // 高光描边，压在壁纸上就是一个淡淡的方框，比不透明还脏）。
+    val clearCarTile = app.carAction != null && AerialSettings.carTileStyle == CarTileStyle.Clear
+    val hidePlate = bare && (plateStyle == AerialSettings.PLATE_CLEAR || clearCarTile)
     val dimPlate = bare && plateStyle == AerialSettings.PLATE_DIM
 
     var focused by remember { mutableStateOf(false) }

@@ -190,7 +190,7 @@ internal fun gridGap(columns: Int): Dp = when {
 internal fun restTileWidth(screenW: Dp, columns: Int): Dp = (screenW - GridMargin * 2 - gridGap(columns) * (columns - 1)) / columns
 
 /** Grid geometry for the screen at hand. On a 1080p TV this is a 960×540 dp canvas. */
-private class GridMetrics(screenW: Dp, screenH: Dp, val columns: Int, oneRow: Boolean, plateNames: Boolean, peek: Boolean, plate: Boolean, largeClock: Boolean, clockRight: Boolean, pillLeft: Boolean, scale: Float) {
+private class GridMetrics(screenW: Dp, screenH: Dp, val columns: Int, oneRow: Boolean, plateNames: Boolean, peek: Boolean, plate: Boolean, largeClock: Boolean, clockRight: Boolean, pillLeft: Boolean, scale: Float, private val fill: Boolean) {
     val margin = GridMargin
     val gap = gridGap(columns)
 
@@ -224,13 +224,14 @@ private class GridMetrics(screenW: Dp, screenH: Dp, val columns: Int, oneRow: Bo
 
     /** 词板的右沿。 */
     fun rowRightForPlate(): Dp = rowLeft + rowW
-    val pitchY = tileH + 50.dp
+    // 铺满模式下屏幕要装更多排，行距小一点；搁板模式留着原来的空档。
+    val pitchY = if (fill) tileH + 34.dp else tileH + 50.dp
 
     /**
      * Extra room under the top row while it is the one in focus, for names on a plate grown to
      * hold them. Down in the grid the plate is gone and the rows close up to even spacing.
      */
-    val firstGap = if (plateNames) PlateNameRoom else 0.dp
+    val firstGap = if (plateNames && !fill) PlateNameRoom else 0.dp
 
     /**
      * How far the second row sits under the top row in two-row mode while both are on the shelf:
@@ -254,6 +255,7 @@ private class GridMetrics(screenW: Dp, screenH: Dp, val columns: Int, oneRow: Bo
      */
     val clockY = when {
         !largeClock -> LargeClockTop
+        fill -> LargeClockTop
         // The pill in the other corner — a clock at the left, the pill at the right: the date goes
         // level with it, across the screen. (clockRight is the clock's corner, pillLeft the pill's,
         // so the two are in different corners when they are equal.)
@@ -274,7 +276,12 @@ private class GridMetrics(screenW: Dp, screenH: Dp, val columns: Int, oneRow: Bo
      * between the rows, or on the plate, which grows by [firstGap]. Lifting the row for them as
      * well showed the second row nearly three times as far (issue #540).
      */
+    // 铺满：第一排就在屏幕顶上（大时钟开着时让到它下面），一排一排往下排到屏幕底。
+    private val fillTop = if (largeClock) (clockY + LargeClockHeight + 12.dp) else 84.dp
+    private val fillRows = ((screenH - fillTop - 12.dp).value / pitchY.value).toInt().coerceAtLeast(1)
+
     val topRowY = when {
+        fill -> fillTop
         !oneRow -> maxOf(twoRowFit, twoRowFloor)
         peek -> screenH - pitchY - 12.dp - firstGap
         // Nothing peeks under the row, so it goes as low as it fits: the plate as far from the
@@ -298,21 +305,22 @@ private class GridMetrics(screenW: Dp, screenH: Dp, val columns: Int, oneRow: Bo
      * higher, and at zero or less Home counted as scrolled past the shelf while still on it,
      * and the aerial film never played.
      */
-    val collapse = (topRowY - restY).coerceAtLeast(pitchY / 2)
+    val collapse = if (fill) pitchY / 2 else (topRowY - restY).coerceAtLeast(pitchY / 2)
 
     /**
      * How far Home lifts, still on its shelf, for the second row in two-row mode: what did not fit
      * under the large clock, so the second row and its names clear the bottom edge. Nothing in
      * almost every layout; it used to lift whenever a name went under the second row.
      */
-    val shelfLift = if (oneRow) 0.dp else topRowY - twoRowFit
+    val shelfLift = if (oneRow || fill) 0.dp else topRowY - twoRowFit
 
     /** The rows on the shelf, over the plate: the top row, and in two-row mode the second too. */
-    val shelfRows = if (oneRow) 1 else 2
+    val shelfRows = if (fill) fillRows else if (oneRow) 1 else 2
 
     fun slot(index: Int, onTop: Boolean): Pair<Dp, Dp> {
         val row = index / columns
         val y = when {
+            fill -> topRowY + pitchY * row
             row == 1 && onTop && shelfRows > 1 -> topRowY + shelfSecond
             else -> topRowY + pitchY * row + if (row > 0 && onTop) firstGap else 0.dp
         }
@@ -614,16 +622,19 @@ fun HomeScreen(
             },
     ) {
         val rows = (apps.size + columns - 1) / columns
+        // 铺满：图标从顶上排下来，整块屏幕都是格子，不再只在最底下一排。
+        val fillGrid = AerialSettings.fillHome
         // With a single row of apps the two-row layout would leave the bottom of the screen empty.
-        val oneRow = AerialSettings.oneRowHome || rows <= 1
+        val oneRow = !fillGrid && (AerialSettings.oneRowHome || rows <= 1)
         // In two rows the second is on screen already: down to it stays on the shelf, under the
         // same picture and plate, and only the row after it goes into the grid (issue #633: the
         // grid's frosted picture flashed up on the way to an app in the second row).
-        val inGrid = focusedRow >= if (oneRow) 1 else 2
+        // (inGrid 在拿到 metrics 之后算：铺满模式按屏幕上能放几排来定。)
+        // 铺满模式没有「第一排搁板」，那块玻璃底板也就没有意义。
+        val hasPlate = AerialSettings.homePlate && !fillGrid
         // With every name shown, the top row's go on its glass plate, which grows to hold them.
-        val plateNames = AerialSettings.showAllNames && AerialSettings.homePlate
-        val peek = AerialSettings.peekNextRow
-        val hasPlate = AerialSettings.homePlate
+        val plateNames = AerialSettings.showAllNames && hasPlate
+        val peek = AerialSettings.peekNextRow && !fillGrid
         val largeClock = AerialSettings.largeClock
         val clockRightNow = AerialSettings.clockRight
         // Control Center's corner is the pill's; the small clock and the large one go to the other.
@@ -633,9 +644,10 @@ fun HomeScreen(
         // the names under the top row clear it.
         val bottomInset = AerialSettings.homeBottomInset.dp
         val tileScale = AerialSettings.tileScale
-        val metrics = remember(maxWidth, maxHeight, columns, oneRow, plateNames, peek, hasPlate, largeClock, clockRightNow, ccLeftNow, bottomInset, tileScale) {
-            GridMetrics(maxWidth, maxHeight - bottomInset, columns, oneRow, plateNames, peek, hasPlate, largeClock, clockRightNow, ccLeftNow, tileScale)
+        val metrics = remember(maxWidth, maxHeight, columns, oneRow, plateNames, peek, hasPlate, largeClock, clockRightNow, ccLeftNow, bottomInset, tileScale, fillGrid) {
+            GridMetrics(maxWidth, maxHeight - bottomInset, columns, oneRow, plateNames, peek, hasPlate, largeClock, clockRightNow, ccLeftNow, tileScale, fillGrid)
         }
+        val inGrid = if (fillGrid) focusedRow >= metrics.shelfRows else focusedRow >= if (oneRow) 1 else 2
         val collapsePx = with(density) { metrics.collapse.toPx() }
 
         // Into the grid as from one row: the first row whole at the top. Two rows go in a row
@@ -833,7 +845,7 @@ fun HomeScreen(
             // there are, which sit at its left: sized to three apps it read as a stray panel (#284).
             // In two rows it holds both: under the top row alone, the second sat beside it on the
             // bare wallpaper, as if left off the shelf.
-            val plate = if (apps.isEmpty() || !AerialSettings.homePlate) null else with(density) {
+            val plate = if (apps.isEmpty() || !hasPlate) null else with(density) {
                 val second = if (metrics.shelfRows > 1) metrics.shelfSecond else 0.dp
                 Rect(
                     (metrics.rowLeftForPlate() - PlatePadH).toPx(),

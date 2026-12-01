@@ -83,6 +83,7 @@ import app.orchard.tv.system.HomeStatus
 import app.orchard.tv.update.Updates
 import app.orchard.tv.guard.HomeGuardService
 import app.orchard.tv.settings.AerialSettings
+import app.orchard.tv.settings.CarTileStyle
 import app.orchard.tv.settings.ClockHours
 import app.orchard.tv.settings.Restricted
 import app.orchard.tv.settings.RestrictedKind
@@ -239,10 +240,21 @@ fun WallpaperSheet(
                 SectionTitle(R.string.st_home_layout)
                 // What is on Home and where; then the clock; then how the remote feels.
                 Group { note ->
+                    // 车机：布局多一档「铺满」——图标从屏幕顶上往下排，整块屏幕都能放 App，
+                    // 不再只挤在最底下一排。
                     Choices(
                         R.string.st_layout, stringResource(R.string.st_home_layout_hint), note,
-                        listOf(true to R.string.st_home_one_row, false to R.string.st_home_standard),
-                        AerialSettings.oneRowHome, AerialSettings::chooseOneRowHome, first = true,
+                        listOf(
+                            1 to R.string.st_home_one_row,
+                            0 to R.string.st_home_standard,
+                            2 to R.string.st_home_fill,
+                        ),
+                        when {
+                            AerialSettings.fillHome -> 2
+                            AerialSettings.oneRowHome -> 1
+                            else -> 0
+                        },
+                        AerialSettings::chooseHomeLayout, first = true,
                     )
                     // Two rows show the second row whole; only one row has a peek to hide.
                     if (AerialSettings.oneRowHome) Choices(
@@ -279,6 +291,16 @@ fun WallpaperSheet(
                         listOf(true to R.string.st_on, false to R.string.st_off),
                         AerialSettings.carTilesOn, AerialSettings::chooseCarTiles,
                     )
+                    // 车控块的底板：透明（只有字形）、浅色、深色。开关关掉时这一行没意义。
+                    if (AerialSettings.carTilesOn) Choices(
+                        R.string.st_car_style, stringResource(R.string.st_car_style_hint), note,
+                        listOf(
+                            CarTileStyle.Clear to R.string.st_car_style_clear,
+                            CarTileStyle.Light to R.string.st_car_style_light,
+                            CarTileStyle.Dark to R.string.st_car_style_dark,
+                        ),
+                        AerialSettings.carTileStyle, AerialSettings::chooseCarTileStyle,
+                    )
                     // Room for a bar the screen keeps over Aerial (a car head unit's bottom strip).
                     Choices(
                         R.string.st_bottom_inset, stringResource(R.string.st_bottom_inset_hint), note,
@@ -309,11 +331,6 @@ fun WallpaperSheet(
                             focusRequester = hiddenAppsFocus,
                         )
                     }
-                    Choices(
-                        R.string.st_home_lock, stringResource(R.string.st_home_lock_hint), note,
-                        listOf(false to R.string.st_off, true to R.string.st_on),
-                        AerialSettings.homeLocked, onHomeLock,
-                    )
                 }
                 Spacer(Modifier.height(10.dp))
                 Group { note ->

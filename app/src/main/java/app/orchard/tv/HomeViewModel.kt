@@ -241,6 +241,10 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             snapshotFlow { AerialSettings.carTilesOn }.drop(1).collect { reload() }
         }
+        // 车控块换底板样式（透明/浅色/深色）也是重画一遍的事。
+        viewModelScope.launch {
+            snapshotFlow { AerialSettings.carTileStyle }.drop(1).collect { reload() }
+        }
         // 图标尺寸变了，瓷砖尺寸跟着变，预先画好的面也得按新尺寸再来一遍。
         viewModelScope.launch {
             snapshotFlow { AerialSettings.iconScale }.drop(1).collect { if (loaded) prepareFaces() }
