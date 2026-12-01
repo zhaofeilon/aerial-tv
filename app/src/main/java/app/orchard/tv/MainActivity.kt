@@ -1237,16 +1237,45 @@ class MainActivity : ComponentActivity() {
 
     /** Does what a car-switch tile says: the light, the fuel cap or the mirrors, through CarControl. */
     private fun runCarAction(action: String) {
-        // 车机上点一下就是开关本身，开关的状态车机自己的面板上有：不在屏幕上飘提示条
-        // （用户要求去掉这个挡在桌面中间的提示）。
         when (action) {
-            "beam" -> CarControl.lowBeam(this)
-            "position" -> CarControl.positionLight(this)
-            "lights_off" -> CarControl.lightsOff(this)
-            "fuel_cap" -> CarControl.unlockFuelCap(this)
-            "mirrors" -> CarControl.toggleMirrors(this)
-            // 一块图标循环切三种能源模式。
-            "energy" -> CarControl.cycleEnergyMode(this)
+            // 每个车控块点完都在屏幕上方飘一句，跟能源模式那块一样有反馈。
+            "beam" -> {
+                CarControl.lowBeam(this)
+                vm.notify(getString(R.string.car_beam_on), Glyph.Sun)
+            }
+            "position" -> {
+                CarControl.positionLight(this)
+                vm.notify(getString(R.string.car_position_on), Glyph.Antenna)
+            }
+            "lights_off" -> {
+                CarControl.lightsOff(this)
+                vm.notify(getString(R.string.car_lights_off_on), Glyph.Power)
+            }
+            "fuel_cap" -> {
+                CarControl.unlockFuelCap(this)
+                vm.notify(getString(R.string.car_fuel_cap_on), Glyph.Bag)
+            }
+            "mirrors" -> {
+                CarControl.toggleMirrors(this)
+                vm.notify(
+                    getString(if (CarControl.mirrorsFolded()) R.string.car_mirror_fold_on else R.string.car_mirror_unfold_on),
+                    Glyph.Refresh,
+                )
+            }
+            // 一块图标循环切三种能源模式，切完在屏幕上方说一声现在是哪种。
+            "energy" -> {
+                val mode = CarControl.cycleEnergyMode(this)
+                vm.notify(
+                    getString(
+                        when (mode) {
+                            CarControl.ENERGY_FUEL_FIRST -> R.string.car_energy_fuel_first
+                            CarControl.ENERGY_EV_MAX -> R.string.car_energy_ev_max
+                            else -> R.string.car_energy_ev_first
+                        },
+                    ),
+                    Glyph.Bolt,
+                )
+            }
         }
         DiagLog.i("car tile: $action")
     }
