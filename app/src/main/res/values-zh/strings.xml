@@ -321,7 +321,7 @@
     <string name="tile_xiaowei_call">小微畅聊</string>
     <string name="tile_kids">儿童</string>
     <string name="ss_videos">视频</string>
-    <string name="ss_videos_hint">扫码从手机添加 MP4 或 MOV 视频，离线轮播；没有可播放的视频时显示照片。</string>
+    <string name="ss_videos_hint">扫码从手机添加 MP4、MOV 或 WEBM 视频，离线轮播；没有可播放的视频时显示照片。</string>
     <string name="ss_system">系统内置</string>
     <string name="ss_system_hint">用电视自带的屏保（比如小米的那些画面），Aerial 不再显示自己的屏保。</string>
     <string name="wp_videos_note">你从手机发来的视频，静音、一个接一个播放。和航拍一样会动，按键时停在当前画面。</string>

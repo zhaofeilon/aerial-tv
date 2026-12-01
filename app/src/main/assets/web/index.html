@@ -353,7 +353,7 @@
     <div class="list" style="margin-top:10px">
       <label class="item tint center" id="videoUploadBtn">
         <span id="videoUploadLabel" data-i18n="videos_upload"></span>
-        <input id="videoFile" type="file" accept=".mp4,.mov,video/mp4,video/quicktime" multiple hidden>
+        <input id="videoFile" type="file" accept=".mp4,.mov,.webm,video/mp4,video/quicktime,video/webm" multiple hidden>
       </label>
     </div>
     <p class="foot" data-i18n="videos_hint"></p>
@@ -506,7 +506,7 @@ const TEXTS = {
   "离线轮播已添加的视频；没有可播放的视频时显示照片。",
   "我的视频",
   "添加视频",
-  "可以当屏保，也可以在「动态」壁纸里选。MP4 / MOV，建议 1080p H.264。每段最多 2 GB，所有视频最多占电视剩余空间的一半，现在还能放 {room} GB。",
+  "可以当屏保，也可以在「动态」壁纸里选。MP4 / MOV / WEBM，建议 1080p H.264。每段最多 2 GB，所有视频最多占电视剩余空间的一半，现在还能放 {room} GB。",
   "还没有视频，屏保暂时显示照片。",
   "删除“{name}”？",
   "视频：添加 {n} 段，失败 {failed} 段",
@@ -568,7 +568,7 @@ const TEXTS = {
   "已换图标",
   "松开即可发送到电视",
   "照片用作壁纸，视频加入屏保",
-  "只能发送照片和视频（MP4、MOV）",
+  "只能发送照片和视频（MP4、MOV、WEBM）",
   "诊断信息已复制。在 GitHub 打开的页面里，把它粘贴到「诊断信息」一栏。",
   "儿童模式",
   "长辈模式",
@@ -716,7 +716,7 @@ const TEXTS = {
   "Loops your videos offline; shows photos when none can play.",
   "My videos",
   "Add videos",
-  "For the screensaver, or as a moving wallpaper. MP4 / MOV, 1080p H.264 recommended. Up to 2 GB each; all films together take at most half the TV's free space. Room for {room} GB now.",
+  "For the screensaver, or as a moving wallpaper. MP4 / MOV / WEBM, 1080p H.264 recommended. Up to 2 GB each; all films together take at most half the TV's free space. Room for {room} GB now.",
   "No videos yet; the screensaver shows photos until you add some.",
   "Delete “{name}”?",
   "Videos: {n} added, {failed} failed",
@@ -778,7 +778,7 @@ const TEXTS = {
   "Picture changed",
   "Drop to send to the TV",
   "Photos become wallpapers, videos join the screensaver",
-  "Only photos and videos (MP4, MOV) can be sent",
+  "Only photos and videos (MP4, MOV, WEBM) can be sent",
   "Diagnostics copied. On the GitHub page that opens, paste them into Diagnostics.",
   "Kids Mode",
   "Elders Mode",
@@ -926,7 +926,7 @@ const TEXTS = {
   "Видео повторяются без сети; если они недоступны, показываются фото.",
   "Мои видео",
   "Добавить видео",
-  "Для заставки или как движущиеся обои. MP4 / MOV, лучше 1080p H.264. До 2 ГБ каждое; все видео вместе занимают не больше половины свободного места. Сейчас можно ещё {room} ГБ.",
+  "Для заставки или как движущиеся обои. MP4 / MOV / WEBM, лучше 1080p H.264. До 2 ГБ каждое; все видео вместе занимают не больше половины свободного места. Сейчас можно ещё {room} ГБ.",
   "Видео пока нет; до их добавления заставка показывает фото.",
   "Удалить «{name}»?",
   "Видео: добавлено {n}, не удалось {failed}",
@@ -988,7 +988,7 @@ const TEXTS = {
   "Картинка изменена",
   "Отпустите, чтобы отправить на телевизор",
   "Фото станут обоями, видео — заставкой",
-  "Можно отправлять только фото и видео (MP4, MOV)",
+  "Можно отправлять только фото и видео (MP4, MOV, WEBM)",
   "Диагностика скопирована. На открывшейся странице GitHub вставьте её в поле «Диагностика».",
   "Детский режим",
   "Режим для пожилых",
@@ -1136,7 +1136,7 @@ const TEXTS = {
   "Відео повторюються без мережі; якщо вони недоступні, показуються фото.",
   "Мої відео",
   "Додати відео",
-  "Для заставки або як рухомі шпалери. MP4 / MOV, краще 1080p H.264. До 2 ГБ кожне; усі відео разом займають не більше половини вільного місця. Зараз можна ще {room} ГБ.",
+  "Для заставки або як рухомі шпалери. MP4 / MOV / WEBM, краще 1080p H.264. До 2 ГБ кожне; усі відео разом займають не більше половини вільного місця. Зараз можна ще {room} ГБ.",
   "Відео поки немає; доки їх не додано, заставка показує фото.",
   "Видалити «{name}»?",
   "Відео: додано {n}, не вдалося {failed}",
@@ -1198,7 +1198,7 @@ const TEXTS = {
   "Зображення змінено",
   "Відпустіть, щоб надіслати на телевізор",
   "Фото стануть шпалерами, відео — заставкою",
-  "Можна надсилати лише фото й відео (MP4, MOV)",
+  "Можна надсилати лише фото й відео (MP4, MOV, WEBM)",
   "Діагностику скопійовано. На сторінці GitHub, що відкриється, вставте її в поле «Діагностика».",
   "Дитячий режим",
   "Режим для літніх",
@@ -1346,7 +1346,7 @@ const TEXTS = {
   "Бейнелер интернетсіз қайталанады; ойнатылмаса, фотолар көрсетіледі.",
   "Менің бейнелерім",
   "Бейне қосу",
-  "Экран қорғауышқа немесе қозғалмалы тұсқағаз ретінде. MP4 / MOV, 1080p H.264 ұсынылады. Әрқайсысы 2 ГБ дейін; барлық бейне бос орынның жартысынан аспайды. Қазір тағы {room} ГБ сыяды.",
+  "Экран қорғауышқа немесе қозғалмалы тұсқағаз ретінде. MP4 / MOV / WEBM, 1080p H.264 ұсынылады. Әрқайсысы 2 ГБ дейін; барлық бейне бос орынның жартысынан аспайды. Қазір тағы {room} ГБ сыяды.",
   "Бейне әлі жоқ; қосылғанша экран сақтағыш фотоларды көрсетеді.",
   "«{name}» жойылсын ба?",
   "Бейне: {n} қосылды, {failed} сәтсіз",
@@ -1408,7 +1408,7 @@ const TEXTS = {
   "Сурет өзгертілді",
   "Теледидарға жіберу үшін босатыңыз",
   "Фотолар түсқағаз, бейнелер скринсейвер болады",
-  "Тек фото мен бейне (MP4, MOV) жіберуге болады",
+  "Тек фото мен бейне (MP4, MOV, WEBM) жіберуге болады",
   "Диагностика көшірілді. Ашылған GitHub бетінде оны «Диагностика» өрісіне қойыңыз.",
   "Балалар режимі",
   "Қарттар режимі",
@@ -1811,7 +1811,7 @@ window.addEventListener('drop', e => {
   e.preventDefault(); dragDepth = 0; $('#drop').classList.remove('on');
   const files = [...e.dataTransfer.files];
   const photos = files.filter(f => f.type.startsWith('image/'));
-  const videos = files.filter(f => /^video\/(mp4|quicktime)$/.test(f.type) || /\.(mp4|mov)$/i.test(f.name));
+  const videos = files.filter(f => /^video\/(mp4|quicktime|webm|x-matroska)$/.test(f.type) || /\.(mp4|mov|webm)$/i.test(f.name));
   if (!photos.length && !videos.length) { toast(t('drop_none')); return; }
   // Both land in the Wallpaper tab: the photos at its top, the videos under the screensaver.
   show('looks', true);
