@@ -91,7 +91,9 @@ object TileArtFactory {
      * still pixel-sharp. 352×198 on a 1080p UI, twice that on a TV that draws its UI at 4K.
      */
     @Volatile var W = 352; private set
-    @Volatile var H = 198; private set
+    // 车机上的瓷砖是正方形，素材也必须正方形：只要 W/H 不等，fore 图层就会被按两套比例拉伸
+    // （352×198 的素材贴进 93×93 的瓷砖，字形横向压扁 1.78 倍，就是车控图标“又瘦又高”的样子）。
+    @Volatile var H = 352; private set
 
     private var density = 2f
 
@@ -107,11 +109,13 @@ object TileArtFactory {
      */
     fun fitColumns(): Boolean {
         val w = (176 * density).roundToInt().coerceIn(352, 888)
-        if (w == W) return false
+        // 尺寸没变也要把 H 拉回等于 W：以前这里提前 return，H 就留在初始的 198（16:9），
+        // density 1.5、2 这种整好算出 352 的屏幕上永远修不回来。
+        val changed = w != W || H != w
         W = w
         // 车机上的图标是圆角方块，素材也出成方形。
-        H = W
-        return true
+        H = w
+        return changed
     }
 
     /**
