@@ -192,7 +192,8 @@ private class GridMetrics(screenW: Dp, screenH: Dp, val columns: Int, oneRow: Bo
     private val cellW = restTileWidth(screenW, columns)
     /** A tile as drawn: [cellW], smaller at the icon size chosen in Personalize. */
     val tileW = cellW * scale
-    val tileH = tileW * 9f / 16f
+    // 方块图标 + 下面一行名字，像手机桌面那样排。
+    val tileH = tileW
     val pitchX = cellW + gap
 
     /** Room a smaller tile leaves in its column on either side, so the row stays centred. */

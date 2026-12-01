@@ -133,7 +133,7 @@ fun Rect.asFocusedTile(): Rect {
 
 /** Half a sine wave, so a back-and-forth eases through each turn. */
 private val SineEasing = Easing { t -> (1f - cos(PI * t).toFloat()) / 2f }
-private val Corner = 12.dp
+private val Corner = 10.dp
 private const val RIM_AT_REST = 0.07f
 
 // High-contrast focus frame: a white ring this far outside the tile, as tvOS draws it.

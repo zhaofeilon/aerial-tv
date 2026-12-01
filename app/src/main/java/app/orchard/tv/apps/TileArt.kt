@@ -118,7 +118,8 @@ object TileArtFactory {
         val w = (dp * density).roundToInt().coerceIn(352, 888)
         if (w == W) return false
         W = w
-        H = W * 9 / 16
+        // 车机上的图标是圆角方块，素材也出成方形。
+        H = W
         return true
     }
 
@@ -151,7 +152,7 @@ object TileArtFactory {
     fun fromBanner(banner: Drawable): TileArt {
         val src = (banner as? BitmapDrawable)?.bitmap
         val w = src?.width?.coerceAtMost(2 * W) ?: W
-        val h = w * 9 / 16
+        val h = w
         val back = createBitmap(w, h)
         Canvas(back).apply {
             drawColor(GRAPHITE_BOTTOM)
@@ -344,9 +345,38 @@ object TileArtFactory {
     }
 
     fun fromIcon(icon: Drawable, recipe: TileRecipe? = null): TileArt {
+        // 零跑车机：图标按手机桌面的画法——应用自己的图标铺满一个圆角方块，下面写名字。
+        // 不再把 logo 抠成白色剪影放到品牌色牌匾上（那是电视的口味，车机上字小、图标反而更小）。
+        squareIcon(icon)?.let { return it }
         if (recipe?.top == null && Build.VERSION.SDK_INT >= 26 && icon is AdaptiveIconDrawable && icon.foreground != null) adaptive(icon)?.let { return it }
         return plate(icon, recipe) ?: legacy(icon, recipe)
     }
+
+    /**
+     * The app's own icon filling a square tile, the way a phone launcher draws it: edge to edge
+     * for a square-ish icon, scaled to fit (and centred) for a wide wordmark, over a faint dark
+     * ground so an icon with a transparent background still reads on a bright wallpaper. Rounded
+     * corners come from the tile itself.
+     */
+    private fun squareIcon(icon: Drawable): TileArt? = runCatching {
+        val bmp = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bmp)
+        canvas.drawColor(0x33000000)
+        val iw = icon.intrinsicWidth
+        val ih = icon.intrinsicHeight
+        if (iw <= 0 || ih <= 0) {
+            icon.setBounds(0, 0, W, H)
+        } else if (iw.toFloat() / ih in 0.75f..1.35f) {
+            icon.setBounds(0, 0, W, H)
+        } else {
+            val k = minOf(W.toFloat() / iw, H.toFloat() / ih) * 0.9f
+            val w = (iw * k).roundToInt()
+            val h = (ih * k).roundToInt()
+            icon.setBounds((W - w) / 2, (H - h) / 2, (W + w) / 2, (H + h) / 2)
+        }
+        icon.draw(canvas)
+        finish(bmp, null)
+    }.getOrNull()
 
     /**
      * Null when the foreground ignores the adaptive safe zone (a legacy icon wrapped as adaptive),
