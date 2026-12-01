@@ -51,6 +51,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
@@ -789,7 +790,10 @@ private fun SliderChoice(
 ) {
     val span = (max - min).coerceAtLeast(1)
     val stops = (span / step.coerceAtLeast(1)).coerceAtLeast(1)
-    fun move(by: Int) = choose((current + by * step).coerceIn(min, max))
+    // 手势和按键的 lambda 只建一次，current 是组合时的旧值：用 rememberUpdatedState 每次现读，
+    // 不然第一下改完，第二下还在按旧值算，滑杆就「只能动一次」（车机上就是这么卡的）。
+    val now = rememberUpdatedState(current)
+    fun move(by: Int) = choose((now.value + by * step).coerceIn(min, max))
     SettingRow(label, hint, note) {
         Pressable(
             onClick = {},

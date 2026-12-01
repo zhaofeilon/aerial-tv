@@ -495,10 +495,10 @@ private fun MainPage(
             }
             // 和能源模式用同一套三列：整行铺满、8dp 间距、每格等权，圆钮在格里居中。
             // 车机上按钮多（Wi-Fi/热点/蓝牙 + 5 个车控 + 后视镜 + 深浅色 = 9 个）：
-            // 只露两排，第三排起按住上下滑动看。
+            // 露三排（9 个正好一排不落），再多就按住上下滑动看。
             Column(
                 Modifier
-                    .heightIn(max = 186.dp)
+                    .heightIn(max = 272.dp)
                     .verticalScroll(rememberScrollState()),
             ) {
                 val rows = (actions.size + 2) / 3
