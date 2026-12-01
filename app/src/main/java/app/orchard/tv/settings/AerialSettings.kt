@@ -180,8 +180,9 @@ object AerialSettings {
      */
     var homeBottomInset by mutableIntStateOf(0); private set
 
-    /** The inset choices in dp: none, and the heights these bars usually are on a 540 dp canvas. */
-    val HOME_BOTTOM_INSETS = listOf(0, 32, 48, 64, 80)
+    /** The inset in dp, 0 to 100: the owner sets it on a slider, not from a few fixed steps. */
+    val BOTTOM_INSET_MIN = 0
+    val BOTTOM_INSET_MAX = 100
 
     /**
      * How big a tile is, in percent of the width its column gives it: 100 as Aerial always had
@@ -358,7 +359,7 @@ object AerialSettings {
         chosenColumns = prefs.getInt("home_columns", DEFAULT_HOME_COLUMNS).coerceIn(COLUMNS_MIN, COLUMNS_MAX)
         clockRight = prefs.getBoolean("clock_right", false)
         ccLeft = prefs.getBoolean("cc_left", false)
-        homeBottomInset = prefs.getInt("home_bottom_inset", 0).takeIf { it in HOME_BOTTOM_INSETS } ?: 0
+        homeBottomInset = prefs.getInt("home_bottom_inset", 0).coerceIn(BOTTOM_INSET_MIN, BOTTOM_INSET_MAX)
         iconScale = prefs.getInt("icon_scale", 100).coerceIn(ICON_MIN, ICON_MAX)
         nameScale = prefs.getInt("name_scale", 80).coerceIn(NAME_MIN, NAME_MAX)
         // 车机上不再选「图标背景」：默认就是彩色的底板（关掉旧设置里存的 clear/dim）。
@@ -477,9 +478,9 @@ object AerialSettings {
     }
 
     fun chooseHomeBottomInset(dp: Int) {
-        if (dp !in HOME_BOTTOM_INSETS) return
-        homeBottomInset = dp
-        app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putInt("home_bottom_inset", dp) }
+        val inset = dp.coerceIn(BOTTOM_INSET_MIN, BOTTOM_INSET_MAX)
+        homeBottomInset = inset
+        app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putInt("home_bottom_inset", inset) }
     }
 
     fun chooseIconScale(percent: Int) {

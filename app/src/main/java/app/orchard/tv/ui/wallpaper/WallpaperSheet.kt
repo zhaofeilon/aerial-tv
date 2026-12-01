@@ -301,11 +301,14 @@ fun WallpaperSheet(
                         ),
                         AerialSettings.carTileStyle, AerialSettings::chooseCarTileStyle,
                     )
-                    // Room for a bar the screen keeps over Aerial (a car head unit's bottom strip).
-                    Choices(
+                    // Room for a bar the screen keeps over Aerial (a car head unit's bottom strip):
+                    // a slider from 0 to 100 dp, so the strip can be matched exactly.
+                    SliderChoice(
                         R.string.st_bottom_inset, stringResource(R.string.st_bottom_inset_hint), note,
-                        AerialSettings.HOME_BOTTOM_INSETS.map { it to (if (it == 0) stringResource(R.string.st_off) else "$it dp") },
-                        AerialSettings.homeBottomInset, AerialSettings::chooseHomeBottomInset,
+                        AerialSettings.BOTTOM_INSET_MIN, AerialSettings.BOTTOM_INSET_MAX, step = 1,
+                        current = AerialSettings.homeBottomInset,
+                        format = { "$it dp" },
+                        choose = AerialSettings::chooseHomeBottomInset,
                     )
                     Choices(
                         R.string.st_bt_drop, stringResource(R.string.st_bt_drop_hint), note,
