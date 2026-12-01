@@ -261,19 +261,23 @@ object TileArtFactory {
         // No name inside the plate: it goes under the tile with every other name, so the glyph
         // sits centred in the plate instead of up above room for the text.
         val back = colorTile(top, bottom)
-        val g = H * 0.46f
+        // 没有底板托着时字形自己撑场面：放大一点，并描一圈深色，浅底深底都读得出来。
+        val g = H * if (shadow) 0.56f else 0.46f
         val fore = layer {
             translate((W - g) / 2f, (H - g) / 2f)
             CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, androidx.compose.ui.graphics.Canvas(this), Size(g, g)) {
                 if (shadow) {
-                    // 透明底板上只有字形，白字形压在浅色壁纸上看不清：先在自己下面垫两层
-                    // 深色副本（越靠下越淡），读起来就像手机桌面上的白色图标。
-                    val drop = g * 0.03f
-                    for ((dy, a) in listOf(drop * 2.2f to 0.30f, drop to 0.45f)) {
-                        drawContext.transform.translate(0f, dy)
-                        paintGlyph(glyph, Color.Black.copy(alpha = a), false)
-                        drawContext.transform.translate(0f, -dy)
+                    // 透明底板上只有字形：白色字形压在浅色玻璃/壁纸上看不清，先在四角描一圈
+                    // 深色副本（像手机桌面白色图标的那道描边），再压白色字形。
+                    val d = g * 0.022f
+                    for ((dx, dy) in listOf(d to 0f, -d to 0f, 0f to d * 0.6f, 0f to -d * 0.6f)) {
+                        drawContext.transform.translate(dx, dy)
+                        paintGlyph(glyph, Color.Black.copy(alpha = 0.34f), false)
+                        drawContext.transform.translate(-dx, -dy)
                     }
+                    drawContext.transform.translate(0f, d * 1.6f)
+                    paintGlyph(glyph, Color.Black.copy(alpha = 0.26f), false)
+                    drawContext.transform.translate(0f, -d * 1.6f)
                 }
                 paintGlyph(glyph, glyphColor, shadow)
             }
