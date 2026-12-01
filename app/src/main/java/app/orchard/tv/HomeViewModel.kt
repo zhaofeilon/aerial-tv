@@ -720,6 +720,18 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         arrange()
     }
 
+    /**
+     * 手指拖动时直接把 [movingKey] 放到 [target] 的位置（网页端拖动也是这么落位的）。
+     * 和 [moveBy] 同一套 store，位置一改就重排，拖到哪停就在哪。
+     */
+    fun moveTo(target: String) {
+        val key = movingKey ?: return
+        if (key == target) return
+        val folder = movingInFolder
+        if (folder != null) store.moveInFolder(key, target) else store.move(key, target)
+        arrange()
+    }
+
     fun endMove() { movingKey = null; movingInFolder = null }
 
     /**

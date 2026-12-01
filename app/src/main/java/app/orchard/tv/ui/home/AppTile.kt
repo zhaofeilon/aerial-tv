@@ -24,6 +24,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
@@ -169,6 +170,13 @@ fun AppTile(
     showName: Boolean = true,
     /** The name sits on the glass plate, which ends just under it: it does not step down past the focus frame. */
     nameOnPlate: Boolean = false,
+    /**
+     * 手指按住后拖动换位（零跑车机，像手机桌面那样）：给了这几个回调才有这套手势。
+     * [onDrag] 传的是从按下起累计的位移（px），由 Home 换算成落在哪一格。
+     */
+    onDragStart: (() -> Unit)? = null,
+    onDrag: ((Offset) -> Unit)? = null,
+    onDragEnd: (() -> Unit)? = null,
 ) {
     val reduced = LocalReducedMotion.current
     val scope = rememberCoroutineScope()
@@ -191,6 +199,10 @@ fun AppTile(
     var longPressJob by remember { mutableStateOf<Job?>(null) }
     var longFired by remember { mutableStateOf(false) }
     var menuPressed by remember { mutableStateOf(false) }
+    // 拖动换位：dragging 期间长按菜单先等着，松手没动才弹（按住就拖 = 换位，按住不动 = 菜单）。
+    var dragging by remember { mutableStateOf(false) }
+    var dragged by remember { mutableStateOf(Offset.Zero) }
+    var menuJob by remember { mutableStateOf<Job?>(null) }
     val click by rememberUpdatedState(onClick)
     val longPress by rememberUpdatedState(onLongPress)
 
@@ -413,7 +425,39 @@ fun AppTile(
                             pressed = false
                             runCatching { focusRequester.requestFocus() }
                             Sounds.select()
-                            longPress(bounds)
+                            // 能拖动时菜单晚 0.2 秒再弹：按住就拖的，这 0.2 秒内已经开拖了，菜单不出来。
+                            if (onDrag == null) longPress(bounds) else {
+                                menuJob?.cancel()
+                                menuJob = scope.launch {
+                                    delay(200)
+                                    if (!dragging) longPress(bounds)
+                                }
+                            }
+                        },
+                    )
+                }
+                // 按住 0.5 秒后手指一移动就换位；换位时吃掉事件，tap 也就不会误开 app。
+                .pointerInput(enabled, onDrag) {
+                    if (!enabled || onDrag == null) return@pointerInput
+                    detectDragGesturesAfterLongPress(
+                        onDragStart = {
+                            menuJob?.cancel()
+                            dragging = true
+                            dragged = Offset.Zero
+                            onDragStart?.invoke()
+                        },
+                        onDrag = { change, amount ->
+                            change.consume()
+                            dragged += amount
+                            onDrag?.invoke(dragged)
+                        },
+                        onDragEnd = {
+                            dragging = false
+                            onDragEnd?.invoke()
+                        },
+                        onDragCancel = {
+                            dragging = false
+                            onDragEnd?.invoke()
                         },
                     )
                 }

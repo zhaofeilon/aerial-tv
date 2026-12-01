@@ -58,7 +58,7 @@
   .item.tint { color: var(--tint); }
   .item.danger { color: var(--danger); }
   .item.center { justify-content: center; font-weight: 500; }
-  .item .thumb { width: 64px; aspect-ratio: 16 / 9; border-radius: 6px; object-fit: cover; background: var(--fill); flex-shrink: 0; }
+  .item .thumb { width: 56px; aspect-ratio: 1 / 1; border-radius: 22%; object-fit: cover; background: var(--fill); flex-shrink: 0; }
   .item:has(.thumb) + .item::before { left: 92px; }
   .tick { color: var(--tint); flex-shrink: 0; opacity: 0; transform: scale(.8); transition: opacity .15s ease, transform .2s var(--ease-out); }
   [aria-checked="true"] .tick { opacity: 1; transform: none; }
@@ -186,8 +186,9 @@
     position: relative; display: flex; flex-direction: column; align-items: center; gap: 5px; min-width: 0; cursor: grab;
     touch-action: pan-y; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
   }
+  /* 与车机桌面一致：图标是圆角方块（名字在下方），不再是 16:9 的电视卡片。 */
   .atile .tpic {
-    width: 100%; aspect-ratio: 16 / 9; border-radius: 6px; overflow: hidden; background: var(--fill);
+    width: 100%; aspect-ratio: 1 / 1; border-radius: 22%; overflow: hidden; background: var(--fill);
     box-shadow: 0 1px 2px rgba(0,0,0,.14); transition: transform .16s var(--ease-out), box-shadow .2s ease;
   }
   .atile .tpic img { display: block; width: 100%; height: 100%; object-fit: cover; pointer-events: none; -webkit-user-drag: none; }
@@ -214,7 +215,7 @@
   .sheet-wrap.open .scrim { opacity: 1; transition-duration: .3s; }
   .sheet-wrap.open .sheet { transform: none; transition: transform .38s var(--ease-drawer); }
   .grab { width: 36px; height: 5px; border-radius: 3px; background: var(--tertiary); margin: 0 auto 14px; }
-  .sheet .pic { border-radius: 12px; overflow: hidden; aspect-ratio: 16 / 9; background: var(--fill); width: 62%; margin: 0 auto; }
+  .sheet .pic { border-radius: 22%; overflow: hidden; aspect-ratio: 1 / 1; background: var(--fill); width: 62%; margin: 0 auto; }
   .sheet .pic img { display: block; width: 100%; height: 100%; object-fit: cover; }
   /* The scroll is on a box around the grid: a grid with a max-height of its own has WebKit squeeze
      its rows into that height, the pictures stacked as thin strips (iPhone, 2.14). */

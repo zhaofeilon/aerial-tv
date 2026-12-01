@@ -370,6 +370,8 @@ fun HomeScreen(
     }
 
     var focusedKey by remember { mutableStateOf<String?>(null) }
+    // 手指换位的起点（拖动过程中列表会重排，位置一律从起点算，免得越拖越跳）。
+    var dragAnchor by remember { mutableStateOf(-1) }
     // Where focus goes when the overlay closes, when that is not the tile it was on. Kept apart
     // from focusedKey: a closing menu hands focus to whatever tile lies under it first.
     var focusAfterOverlay by remember { mutableStateOf<String?>(null) }
@@ -968,6 +970,28 @@ fun HomeScreen(
                                     vm.moveBy(index - apps.indexOfFirst { it.key == mover })
                                     runCatching { requester(mover).requestFocus() }
                                 }
+                            },
+                            onDragStart = {
+                                dragAnchor = index
+                                vm.startMove(app.key)
+                            },
+                            onDrag = { d ->
+                                val anchor = dragAnchor.takeIf { it >= 0 } ?: index
+                                val columnsNow = columns.coerceAtLeast(1)
+                                val dx = with(density) { d.x.toDp().value }
+                                val dy = with(density) { d.y.toDp().value }
+                                val col = (anchor % columnsNow + (dx / metrics.pitchX.value).roundToInt())
+                                    .coerceIn(0, columnsNow - 1)
+                                val row = (anchor / columnsNow + (dy / metrics.pitchY.value).roundToInt())
+                                    .coerceAtLeast(0)
+                                val target = (row * columnsNow + col).coerceIn(0, apps.lastIndex)
+                                if (vm.movingKey == app.key && apps.getOrNull(target)?.key != app.key) {
+                                    vm.moveTo(apps[target].key)
+                                }
+                            },
+                            onDragEnd = {
+                                dragAnchor = -1
+                                vm.endMove()
                             },
                             onLongPress = { bounds ->
                                 // Nothing to rearrange in Kids and Elders mode (#1013), nor on a locked Home.
