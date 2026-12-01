@@ -327,6 +327,13 @@ private class GridMetrics(screenW: Dp, screenH: Dp, val columns: Int, oneRow: Bo
         return Pair(rowLeft + pitchX * (index % columns), y)
     }
 
+    /** 屏幕上一点落在哪一格（铺满模式用来判断手指点的空槽）：按行距、列距换算，夹在屏幕内。 */
+    fun slotAt(x: Dp, y: Dp, columns: Int): Int {
+        val col = ((x - rowLeft).value / pitchX.value).roundToInt().coerceIn(0, columns - 1)
+        val row = ((y - topRowY).value / pitchY.value).roundToInt().coerceIn(0, (shelfRows - 1).coerceAtLeast(0))
+        return row * columns + col
+    }
+
     fun scrollFor(row: Int, rows: Int): Dp {
         if (row <= 0) return 0.dp
         val wanted = topRowY + pitchY * row - restY
@@ -945,6 +952,20 @@ fun HomeScreen(
                     !peek -> columns
                     else -> Int.MAX_VALUE
                 }
+                // 铺满模式「移动」时，屏幕上的空格也能点：点哪一格就放到哪一格（手机桌面上
+                // 就是这么把图标拖到空位上的）。瓷砖画在后面，所以先点的仍然是瓷砖本身。
+                if (fillGrid && moving != null) Box(
+                    Modifier
+                        .fillMaxSize()
+                        .pointerInput(metrics, columns, moving) {
+                            detectTapGestures { p ->
+                                val x = with(density) { p.x.toDp() }
+                                val y = with(density) { p.y.toDp() }
+                                vm.placeAt(metrics.slotAt(x, y, columns))
+                                vm.endMove()
+                            }
+                        },
+                )
                 apps.forEachIndexed { index, app ->
                     // 铺满模式按格子编号摆放（格子之间可以空着），其它布局仍是第几个就排第几个。
                     val gridIndex = if (fillGrid) app.slot.takeIf { it >= 0 } ?: index else index
