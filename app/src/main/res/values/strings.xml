@@ -162,6 +162,12 @@
     <string name="car_mirrors">Mirrors</string>
     <string name="car_energy">Energy Mode</string>
     <string name="car_energy_ev_first">Energy: EV First</string>
+    <string name="car_beam_on">Low beam on</string>
+    <string name="car_position_on">Position lights on</string>
+    <string name="car_lights_off_on">Lights off</string>
+    <string name="car_fuel_cap_on">Fuel cap unlocked</string>
+    <string name="car_mirror_fold_on">Mirrors folded</string>
+    <string name="car_mirror_unfold_on">Mirrors unfolded</string>
     <string name="car_energy_fuel_first">Energy: Fuel First</string>
     <string name="car_energy_ev_max">Energy: Max EV</string>
     <string name="st_car_tiles">Car switches</string>

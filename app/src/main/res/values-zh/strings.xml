@@ -163,6 +163,12 @@
     <string name="car_mirrors">后视镜</string>
     <string name="car_energy">能源模式</string>
     <string name="car_energy_ev_first">已切到纯电优先</string>
+    <string name="car_beam_on">已打开近光灯</string>
+    <string name="car_position_on">已打开示廓灯</string>
+    <string name="car_lights_off_on">灯光已关闭</string>
+    <string name="car_fuel_cap_on">油箱盖已解锁</string>
+    <string name="car_mirror_fold_on">后视镜已折叠</string>
+    <string name="car_mirror_unfold_on">后视镜已展开</string>
     <string name="car_energy_fuel_first">已切到燃油优先</string>
     <string name="car_energy_ev_max">已切到极限纯电</string>
     <string name="st_icon_plate_hint">图标后面压什么：透明只留图标本身；暗色是一层很淡的黑，像车机自己那一排；彩色是 Aerial 原来给每个应用配的底色。</string>
