@@ -13,6 +13,7 @@ import app.orchard.tv.system.CoocaaHome
 import app.orchard.tv.system.TvSource
 import app.orchard.tv.settings.AerialSettings
 import app.orchard.tv.ui.theme.Glyph
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.toArgb
 import kotlinx.coroutines.Dispatchers
@@ -364,8 +365,10 @@ object AppCatalog {
             // 三种能源模式合成一块，点一下切一种（纯电优先 → 燃油优先 → 极限纯电）。
             Action("car:energy", "energy", R.string.car_energy, Glyph.Bolt),
         )
-        val plateTop = 0xFF3A3A3C.toInt()
-        val plateBottom = 0xFF242426.toInt()
+        // 亮色：跟车机自带的浅色面板一致，别再是深灰块。
+        val plateTop = 0xFFFBFBFD.toInt()
+        val plateBottom = 0xFFE8E8EE.toInt()
+        val glyphColor = Color(0xFF2A2A2E)
         return actions.map { a ->
             val label = context.getString(a.label)
             AppEntry(
@@ -375,7 +378,7 @@ object AppCatalog {
                 component = ComponentName(context.packageName, "app.orchard.tv.apps.CarAction"),
                 leanback = false,
                 removable = false,
-                art = TileArtFactory.forAction(plateTop, plateBottom, a.glyph, label),
+                art = TileArtFactory.forAction(plateTop, plateBottom, a.glyph, label, glyphColor),
                 carAction = a.action,
             )
         }

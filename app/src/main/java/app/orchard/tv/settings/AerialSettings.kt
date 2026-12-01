@@ -346,7 +346,8 @@ object AerialSettings {
         homeBottomInset = prefs.getInt("home_bottom_inset", 0).takeIf { it in HOME_BOTTOM_INSETS } ?: 0
         iconScale = prefs.getInt("icon_scale", 100).coerceIn(ICON_MIN, ICON_MAX)
         nameScale = prefs.getInt("name_scale", 80).coerceIn(NAME_MIN, NAME_MAX)
-        iconPlate = prefs.getInt("icon_plate", PLATE_CLEAR).takeIf { it in PLATE_STYLES } ?: PLATE_CLEAR
+        // 车机上不再选「图标背景」：默认就是彩色的底板（关掉旧设置里存的 clear/dim）。
+        iconPlate = PLATE_COLOR
         carTilesOn = prefs.getBoolean("car_tiles", true)
         vehicleGateway = prefs.getString("vehicle_gateway", null) ?: "192.168.1.1:30086"
         vehicleTireDids = didsOf(prefs.getString("vehicle_tire_dids", null))

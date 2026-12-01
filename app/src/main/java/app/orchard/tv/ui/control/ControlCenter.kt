@@ -361,27 +361,29 @@ private fun MainPage(
         // 开着是实心白、关着是灰，同一屏可以同时亮好几个；下面一行小字带连接名称。
         // 一排四个、最多两排，再多就按住往左右滑。车机固件答不了才退回原来的设置页。
             var bluetooth by remember { mutableStateOf(SystemProbe.bluetoothOn(context)) }
-            var bluetoothName by remember { mutableStateOf(SystemProbe.bluetoothDeviceName(context)) }
             var wifi by remember { mutableStateOf(SystemProbe.wifiOn(context)) }
             var hotspot by remember { mutableStateOf(SystemProbe.hotspotOn(context)) }
             var nightTheme by remember { mutableStateOf(SystemProbe.screenThemeDark(context)) }
             var mirrorsFolded by remember { mutableStateOf(CarControl.mirrorsFolded()) }
             // 每次打开这个面板都重读一遍，之后每 2.5 秒对一次：连上的手机、刚起来的热点、
             // 刚连上的 Wi-Fi，名字和状态都晚一两秒才出。
+            // 面板一出现就现读一次：开关状态不沿用上次、也不等 2.5 秒那一轮。
+            LaunchedEffect(poll) {
+                if (!poll) return@LaunchedEffect
+                bluetooth = SystemProbe.bluetoothOn(context)
+                wifi = SystemProbe.wifiOn(context)
+                hotspot = SystemProbe.hotspotOn(context)
+            }
             LaunchedEffect(Unit) {
                 while (true) {
                     delay(2500)
                     bluetooth = SystemProbe.bluetoothOn(context)
-                    bluetoothName = SystemProbe.bluetoothDeviceName(context)
                     wifi = SystemProbe.wifiOn(context)
                     hotspot = SystemProbe.hotspotOn(context)
                     nightTheme = SystemProbe.screenThemeDark(context)
                 }
             }
-            val notConnected = stringResource(R.string.cc_not_connected)
-            val bluetoothSub = if (bluetooth) bluetoothName ?: notConnected else null
-            val networkSub = if (!wifi) null
-            else vm.network.name?.takeIf { vm.network.kind == NetKind.Wifi } ?: notConnected
+            // 蓝牙和网络不再显示连着的设备/网络名称（车机屏幕小，名字挤着按钮）。
             // 一排四个、最多两排；再多（以后加别的车控开关）就把这一块按住往左右滑。
             val actions = buildList<@Composable () -> Unit> {
                 if (noSources) {
@@ -389,7 +391,6 @@ private fun MainPage(
                         RoundButton(
                             Glyph.Bluetooth, stringResource(R.string.cc_bluetooth),
                             active = bluetooth,
-                            subtitle = bluetoothSub,
                             focusRequester = first,
                             modifier = Modifier.onFocusChanged { if (it.isFocused) cameFrom = first },
                         ) {
@@ -428,7 +429,6 @@ private fun MainPage(
                         when (vm.network.kind) { NetKind.Ethernet -> Glyph.Ethernet; NetKind.Offline -> Glyph.Offline; else -> Glyph.Wifi },
                         stringResource(R.string.cc_network),
                         active = wifi,
-                        subtitle = networkSub,
                         focusRequester = networkFocus,
                         modifier = Modifier.onFocusChanged { if (it.isFocused) cameFrom = networkFocus },
                     ) {
@@ -874,9 +874,19 @@ private fun RoundButton(
     onClick: () -> Unit,
 ) {
     Pressable(onClick = onClick, modifier = modifier, focusRequester = focusRequester, focusedScale = 1.1f) { state ->
-        // 开着（或者正被选中）就画成实心白圆，跟选中态一样亮：几个开关同时开着，就同时亮几个。
-        val lit = state.focused || active == true
-        val bg by animateColorAsState(if (lit) Palette.Focus else Palette.Fill, tween(140, easing = Motion.EaseOut), label = "round-bg")
+        // 开着 = 实心白圆；只是被选中（尤其面板刚打开、焦点落在第一个按钮上而它其实是关的）=
+        // 浅灰底 + 白描边。以前两者都画成实心白，蓝牙明明是关的，一打开控制中心却亮着，
+        // 点到别的按钮才「暗下去」——那暗下去的是焦点，不是开关状态。
+        val on = active == true
+        val bg by animateColorAsState(
+            when {
+                on -> Palette.Focus
+                state.focused -> Palette.FillStrong
+                else -> Palette.Fill
+            },
+            tween(140, easing = Motion.EaseOut),
+            label = "round-bg",
+        )
         Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(70.dp)) {
             Box(
                 Modifier.size(48.dp).clip(CircleShape).drawBehind { drawRect(bg) }
@@ -884,8 +894,8 @@ private fun RoundButton(
                 contentAlignment = Alignment.Center,
             ) {
                 val tint = when {
-                    lit -> Palette.OnFocus
-                    active == false -> OffTint
+                    on -> Palette.OnFocus
+                    active == false && !state.focused -> OffTint
                     else -> Palette.Label
                 }
                 GlyphIcon(glyph, tint, 20.dp)

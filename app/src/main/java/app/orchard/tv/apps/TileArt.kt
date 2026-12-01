@@ -244,7 +244,14 @@ object TileArtFactory {
      * a dark plate with its name under it, as the head unit's own panel draws them. Tapping it sends
      * the car-control broadcast ([app.orchard.tv.system.CarControl]) rather than opening an app.
      */
-    fun forAction(top: Int, bottom: Int, glyph: Glyph, label: String): TileArt {
+    fun forAction(
+        top: Int,
+        bottom: Int,
+        glyph: Glyph,
+        label: String,
+        /** 底板浅的时候字形要深色，否则白字压在白板上看不见。 */
+        glyphColor: Color = Color.White,
+    ): TileArt {
         // No name inside the plate: it goes under the tile with every other name, so the glyph
         // sits centred in the plate instead of up above room for the text.
         val back = colorTile(top, bottom)
@@ -252,7 +259,7 @@ object TileArtFactory {
         val fore = layer {
             translate((W - g) / 2f, (H - g) / 2f)
             CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, androidx.compose.ui.graphics.Canvas(this), Size(g, g)) {
-                paintGlyph(glyph, Color.White, shadow = false)
+                paintGlyph(glyph, glyphColor, shadow = false)
             }
         }
         return finish(back, fore)
