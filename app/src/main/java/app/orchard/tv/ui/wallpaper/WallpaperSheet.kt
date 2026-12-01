@@ -86,9 +86,6 @@ import app.orchard.tv.settings.AerialSettings
 import app.orchard.tv.settings.ClockHours
 import app.orchard.tv.settings.Restricted
 import app.orchard.tv.settings.RestrictedKind
-import app.orchard.tv.settings.UiSounds
-import app.orchard.tv.settings.Effects
-import app.orchard.tv.system.Sounds
 import app.orchard.tv.ui.components.Pressable
 import app.orchard.tv.ui.components.consumeTaps
 import app.orchard.tv.ui.components.dismissOnTap
@@ -348,35 +345,8 @@ fun WallpaperSheet(
                         AerialSettings.showWeather, AerialSettings::chooseShowWeather,
                     )
                 }
-                Spacer(Modifier.height(10.dp))
-                Group { note ->
-                    // No focus style: a car head unit is touched, not driven from a sofa, so the
-                    // white frame tvOS keeps for D-pad remotes has nothing to answer here.
-                    Choices(
-                        R.string.st_sounds, null, note,
-                        listOf(UiSounds.Tv to R.string.st_sounds_tv, UiSounds.Aerial to R.string.st_sounds_aerial, UiSounds.Off to R.string.st_off),
-                        AerialSettings.uiSounds, { AerialSettings.chooseUiSounds(it); Sounds.prepare() },
-                        first = true,
-                        hintOf = {
-                            when (it) {
-                                UiSounds.Tv -> stringResource(R.string.st_sounds_tv_hint)
-                                UiSounds.Aerial -> stringResource(R.string.st_sounds_hint)
-                                UiSounds.Off -> null
-                            }
-                        },
-                    )
-                    Choices(
-                        R.string.st_effects, null, note,
-                        listOf(Effects.Auto to R.string.st_effects_auto, Effects.Full to R.string.st_effects_full, Effects.Lite to R.string.st_effects_lite),
-                        AerialSettings.effects, AerialSettings::chooseEffects,
-                        hintOf = {
-                            stringResource(
-                                if (it == Effects.Auto && AerialSettings.lowEnd) R.string.st_effects_auto_lite_hint
-                                else R.string.st_effects_hint,
-                            )
-                        },
-                    )
-                }
+                // 车机：按键声音（电视/Aerial/关）和「效果」（自动/完整/流畅）两行都去掉了，
+                // 用户只要桌面能改外观，不关心这些，设置沿用默认值（跟随系统按键音、自动）。
 
                 Spacer(Modifier.height(22.dp))
                 SectionTitle(R.string.wp_screensaver)

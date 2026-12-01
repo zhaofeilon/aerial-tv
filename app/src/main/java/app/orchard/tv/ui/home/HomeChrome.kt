@@ -554,8 +554,9 @@ private val FILM_SMOKE_ALONE = android.graphics.Color.argb(38, 255, 255, 255)
 private const val FILM_SWAP_MS = 700
 
 /** The Liquid Glass plate under the top row: how far it reaches past the tiles, and its corners. */
-val PlatePadH = 26.dp
-val PlatePadV = 20.dp
+// 车机：图标本来就小，底板上下留白太多会显得中间“空”，贴着图标收一点（上下 8dp、左右 16dp）。
+val PlatePadH = 16.dp
+val PlatePadV = 8.dp
 private val PlateCorner = 32.dp
 
 /** Panels' background (PanelBackdrop): the frosted picture under this much black. */
@@ -599,6 +600,20 @@ private fun bakePlate(glass: ImageBitmap, screen: Size, plate: Rect, radius: Flo
         android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG),
     )
     canvas.drawBitmap(smoothMask(w, h, radius), 0f, 0f, android.graphics.Paint().apply { xfermode = android.graphics.PorterDuffXfermode(PorterDuff.Mode.DST_IN) })
+    // 一块玻璃要有点厚度才有“特效”可言：上沿一道高光、中段干净、下沿压一点暗，
+    // 比单层磨砂更像 tvOS 26 的液态玻璃。SRC_ATOP 让它只在底板形状内叠加，不吃掉圆角。
+    canvas.drawRect(
+        0f, 0f, w.toFloat(), h.toFloat(),
+        android.graphics.Paint().apply {
+            shader = android.graphics.LinearGradient(
+                0f, 0f, 0f, h.toFloat(),
+                intArrayOf(0x38FFFFFF, 0x12FFFFFF, 0x00000000, 0x00000000, 0x26000000),
+                floatArrayOf(0f, 0.16f, 0.45f, 0.75f, 1f),
+                android.graphics.Shader.TileMode.CLAMP,
+            )
+            xfermode = android.graphics.PorterDuffXfermode(PorterDuff.Mode.SRC_ATOP)
+        },
+    )
     if (edge) canvas.drawBitmap(glassEdge(w, h, radius, rim).asAndroidBitmap(), 0f, 0f, null)
     return out.frozen().asImageBitmap()
 }
