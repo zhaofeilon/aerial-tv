@@ -67,6 +67,7 @@ import app.orchard.tv.ui.home.AerialStart
 import app.orchard.tv.ui.home.LiveFilm
 import app.orchard.tv.ui.home.saverCarriesWallpaper
 import app.orchard.tv.ui.home.asFocusedTile
+import app.orchard.tv.ui.theme.Glyph
 import app.orchard.tv.ui.theme.LocalReducedMotion
 import app.orchard.tv.ui.home.TileFaces
 import app.orchard.tv.ui.theme.FontWarmup
@@ -1242,6 +1243,20 @@ class MainActivity : ComponentActivity() {
             "lights_off" -> CarControl.lightsOff(this)
             "fuel_cap" -> CarControl.unlockFuelCap(this)
             "mirrors" -> CarControl.toggleMirrors(this)
+            // 一块图标循环切三种能源模式，切完在屏幕上方说一声现在是哪种。
+            "energy" -> {
+                val mode = CarControl.cycleEnergyMode(this)
+                vm.notify(
+                    getString(
+                        when (mode) {
+                            CarControl.ENERGY_FUEL_FIRST -> R.string.car_energy_fuel_first
+                            CarControl.ENERGY_EV_MAX -> R.string.car_energy_ev_max
+                            else -> R.string.car_energy_ev_first
+                        },
+                    ),
+                    Glyph.Bolt,
+                )
+            }
         }
         DiagLog.i("car tile: $action")
     }

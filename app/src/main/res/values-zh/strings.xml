@@ -161,10 +161,16 @@
     <string name="car_lights_off">关灯</string>
     <string name="car_fuel_cap">油箱盖</string>
     <string name="car_mirrors">后视镜</string>
+    <string name="car_energy">能源模式</string>
+    <string name="car_energy_ev_first">已切到纯电优先</string>
+    <string name="car_energy_fuel_first">已切到燃油优先</string>
+    <string name="car_energy_ev_max">已切到极限纯电</string>
     <string name="st_icon_plate_hint">图标后面压什么：透明只留图标本身；暗色是一层很淡的黑，像车机自己那一排；彩色是 Aerial 原来给每个应用配的底色。</string>
     <string name="st_icon_plate_clear">透明</string>
     <string name="st_icon_plate_dim">暗色</string>
     <string name="st_icon_plate_color">彩色</string>
+    <string name="st_name_size">图标名字大小</string>
+    <string name="st_name_size_hint">图标下面名字的字号。车机屏幕近看，字小一点更清爽。</string>
     <string name="st_icon_size_hint">应用图标的大小，屏幕看着近就调小一点。</string>
     <string name="st_vehicle">车况卡片</string>
     <string name="st_bt_drop">蓝牙自动断开</string>

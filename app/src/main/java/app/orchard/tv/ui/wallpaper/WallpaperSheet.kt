@@ -254,6 +254,12 @@ fun WallpaperSheet(
                         AerialSettings.ICON_SCALES.map { it to "$it%" },
                         AerialSettings.iconScale, AerialSettings::chooseIconScale,
                     )
+                    // 图标名字的大小：车机屏幕小，名字默认比图标缩一号。
+                    Choices(
+                        R.string.st_name_size, stringResource(R.string.st_name_size_hint), note,
+                        AerialSettings.NAME_SCALES.map { it to "$it%" },
+                        AerialSettings.nameScale, AerialSettings::chooseNameScale,
+                    )
                     // The car's own switches beside the apps, one tap each.
                     Choices(
                         R.string.st_car_tiles, stringResource(R.string.st_car_tiles_hint), note,

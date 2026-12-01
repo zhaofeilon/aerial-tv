@@ -187,6 +187,15 @@ object AerialSettings {
     /** The tile sizes on offer, in percent. */
     val ICON_SCALES = listOf(100, 90, 80, 70)
 
+    /**
+     * 图标名字的字号，百分比（基准 15sp）。车机上名字压着壁纸、又和图标挤在一起，
+     * 15sp 偏大：默认 80%，想大一点也可以调到 100 或 120。
+     */
+    var nameScale by mutableIntStateOf(80); private set
+
+    /** 名字字号的几档。 */
+    val NAME_SCALES = listOf(80, 100, 120)
+
     /** Behind a logo: nothing, a faint black tile, or the app's own color plate. */
     val PLATE_CLEAR = 0
     val PLATE_DIM = 1
@@ -328,6 +337,7 @@ object AerialSettings {
         ccLeft = prefs.getBoolean("cc_left", false)
         homeBottomInset = prefs.getInt("home_bottom_inset", 0).takeIf { it in HOME_BOTTOM_INSETS } ?: 0
         iconScale = prefs.getInt("icon_scale", 100).takeIf { it in ICON_SCALES } ?: 100
+        nameScale = prefs.getInt("name_scale", 80).takeIf { it in NAME_SCALES } ?: 80
         iconPlate = prefs.getInt("icon_plate", PLATE_CLEAR).takeIf { it in PLATE_STYLES } ?: PLATE_CLEAR
         carTilesOn = prefs.getBoolean("car_tiles", true)
         vehicleGateway = prefs.getString("vehicle_gateway", null) ?: "192.168.1.1:30086"
@@ -449,6 +459,12 @@ object AerialSettings {
         if (percent !in ICON_SCALES) return
         iconScale = percent
         app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putInt("icon_scale", percent) }
+    }
+
+    fun chooseNameScale(percent: Int) {
+        if (percent !in NAME_SCALES) return
+        nameScale = percent
+        app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putInt("name_scale", percent) }
     }
 
     fun chooseIconPlate(style: Int) {

@@ -50,6 +50,21 @@ object CarControl {
         runCatching { Settings.Global.getInt(context.contentResolver, KEY_ENERGY_MODE, -1) }
             .getOrDefault(-1)
 
+    /**
+     * 点一下换一种能源模式：纯电优先 → 燃油优先 → 极限纯电 → 回到纯电优先。
+     * 当前模式读 [energyMode]（读不到时从纯电优先开始）。返回切换后的面板档位值。
+     */
+    fun cycleEnergyMode(context: Context): Int {
+        val next = when (energyMode(context)) {
+            ENERGY_EV_FIRST -> ENERGY_FUEL_FIRST
+            ENERGY_FUEL_FIRST -> ENERGY_EV_MAX
+            ENERGY_EV_MAX -> ENERGY_EV_FIRST
+            else -> ENERGY_EV_FIRST
+        }
+        setEnergyMode(context, next)
+        return next
+    }
+
     /** 按面板档位值切能源模式。 */
     fun setEnergyMode(context: Context, panelValue: Int) {
         val state = when (panelValue) {

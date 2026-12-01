@@ -361,6 +361,8 @@ object AppCatalog {
             Action("car:lights_off", "lights_off", R.string.car_lights_off, Glyph.Power),
             Action("car:fuel_cap", "fuel_cap", R.string.car_fuel_cap, Glyph.Bag),
             Action("car:mirrors", "mirrors", R.string.car_mirrors, Glyph.Refresh),
+            // 三种能源模式合成一块，点一下切一种（纯电优先 → 燃油优先 → 极限纯电）。
+            Action("car:energy", "energy", R.string.car_energy, Glyph.Bolt),
         )
         val plateTop = 0xFF3A3A3C.toInt()
         val plateBottom = 0xFF242426.toInt()

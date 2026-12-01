@@ -86,6 +86,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.graphics.createBitmap
 import app.orchard.tv.apps.AppEntry
 import app.orchard.tv.apps.TileArt
@@ -548,6 +549,8 @@ fun AppTile(
         if (showName && DiagLayers.shows("names")) BasicText(
             text = app.label,
             style = Type.Headline.copy(
+                // 字号可调（Personalize 的「图标名字大小」）：车机上 15sp 偏大，默认 80%。
+                fontSize = (15f * AerialSettings.nameScale / 100f).sp,
                 textAlign = TextAlign.Center,
                 // Names sit on the wallpaper; a soft shadow keeps them readable over bright photos.
                 shadow = Shadow(Color.Black.copy(alpha = 0.6f), blurRadius = 8f),

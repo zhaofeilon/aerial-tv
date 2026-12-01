@@ -237,6 +237,14 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
                 if (TileArtFactory.fitColumns()) reload() else if (loaded) prepareFaces()
             }
         }
+        // 车控块开关一改就重排：以前要重启桌面才认（车控块列表只在加载应用时读一次开关）。
+        viewModelScope.launch {
+            snapshotFlow { AerialSettings.carTilesOn }.drop(1).collect { reload() }
+        }
+        // 图标尺寸变了，瓷砖尺寸跟着变，预先画好的面也得按新尺寸再来一遍。
+        viewModelScope.launch {
+            snapshotFlow { AerialSettings.iconScale }.drop(1).collect { if (loaded) prepareFaces() }
+        }
         // Another plate style: the logos are cut and colored differently, so the art is made again.
         viewModelScope.launch {
             snapshotFlow { AerialSettings.iconPlate }.drop(1).collect { reload() }
