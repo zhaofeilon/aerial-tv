@@ -130,6 +130,12 @@ private val RowNameRoom = 50.dp
 /** Where the large clock's date sits: just under the status pill. */
 private val LargeClockTop = 80.dp
 
+/**
+ * 状态药丸和大时钟在同一个角时，时钟再往下让一点：药丸就在它正上方，贴着放看着挤
+ * （车机上用户要求往下放一些）。
+ */
+private val LargeClockLower = LargeClockTop + 24.dp
+
 /** The status pill's top and height on Home, as StatusPill draws it (HomeChrome). */
 private val PillTop = 28.dp
 private val PillHeight = 34.dp
@@ -260,10 +266,11 @@ private class GridMetrics(screenW: Dp, screenH: Dp, val columns: Int, oneRow: Bo
         // level with it, across the screen. (clockRight is the clock's corner, pillLeft the pill's,
         // so the two are in different corners when they are equal.)
         clockRight == pillLeft -> LargeClockBesidePill
-        oneRow -> LargeClockTop
-        // The same corner: the clock hangs under the pill, or up beside it when two rows need the room.
+        oneRow -> LargeClockLower
+        // The same corner: the clock hangs lower under the pill, or up beside it when two rows need
+        // the room.
         else -> (twoRowFit - (if (plate) PlatePadV else 0.dp) - LargeClockHeight)
-            .coerceIn(if (clockRight) LargeClockTop else LargeClockTopMin, LargeClockTop)
+            .coerceIn(LargeClockTopMin, LargeClockLower)
     }
 
     /** The highest two rows may start: under the large clock's weather line. What does not fit lifts in on the second row ([shelfLift]). */
