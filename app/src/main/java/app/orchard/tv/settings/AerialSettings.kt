@@ -184,7 +184,7 @@ object AerialSettings {
     /** The scale as a factor: [iconScale] percent. */
     val tileScale: Float get() = iconScale / 100f
 
-    /** The tile sizes on offer, in percent. */
+    /** 图标尺寸的旧档位，只在默认值与旧配置兜底时用到。 */
     val ICON_SCALES = listOf(100, 90, 80, 70)
 
     /**
@@ -193,7 +193,7 @@ object AerialSettings {
      */
     var nameScale by mutableIntStateOf(80); private set
 
-    /** 名字字号的几档：40%~120%，每 10% 一档，够细也不用自定义输入。 */
+    /** 名字字号的旧档位，同上。 */
     val NAME_SCALES = listOf(40, 50, 60, 70, 80, 90, 100, 110, 120)
 
     /** Behind a logo: nothing, a faint black tile, or the app's own color plate. */
@@ -313,7 +313,15 @@ object AerialSettings {
      * Apps a row on Home. Four to six is what a TV wants; eight, ten and twelve for a car's 1920 px
      * panel watched from arm's length, where five icons across leave them oversized.
      */
-    val HOME_COLUMNS = listOf(4, 5, 6, 8, 10, 12)
+    /** 档位都改成滑杆自选：每行 4~20 个，图标和名字 30%~120%。 */
+    const val COLUMNS_MIN = 4
+    const val COLUMNS_MAX = 20
+    const val ICON_MIN = 30
+    const val ICON_MAX = 120
+    const val NAME_MIN = 30
+    const val NAME_MAX = 120
+    const val ICON_STEP = 5
+    const val NAME_STEP = 5
     private const val DEFAULT_HOME_COLUMNS = 5
 
     fun init(context: Context) {
@@ -332,12 +340,12 @@ object AerialSettings {
         pinArrows = prefs.getBoolean("pin_arrows", false)
         oneRowHome = prefs.getBoolean("one_row_home", true)
         peekNextRow = prefs.getBoolean("peek_next_row", true)
-        chosenColumns = prefs.getInt("home_columns", DEFAULT_HOME_COLUMNS).takeIf { it in HOME_COLUMNS } ?: DEFAULT_HOME_COLUMNS
+        chosenColumns = prefs.getInt("home_columns", DEFAULT_HOME_COLUMNS).coerceIn(COLUMNS_MIN, COLUMNS_MAX)
         clockRight = prefs.getBoolean("clock_right", false)
         ccLeft = prefs.getBoolean("cc_left", false)
         homeBottomInset = prefs.getInt("home_bottom_inset", 0).takeIf { it in HOME_BOTTOM_INSETS } ?: 0
-        iconScale = prefs.getInt("icon_scale", 100).takeIf { it in ICON_SCALES } ?: 100
-        nameScale = prefs.getInt("name_scale", 80).takeIf { it in NAME_SCALES } ?: 80
+        iconScale = prefs.getInt("icon_scale", 100).coerceIn(ICON_MIN, ICON_MAX)
+        nameScale = prefs.getInt("name_scale", 80).coerceIn(NAME_MIN, NAME_MAX)
         iconPlate = prefs.getInt("icon_plate", PLATE_CLEAR).takeIf { it in PLATE_STYLES } ?: PLATE_CLEAR
         carTilesOn = prefs.getBoolean("car_tiles", true)
         vehicleGateway = prefs.getString("vehicle_gateway", null) ?: "192.168.1.1:30086"
@@ -414,9 +422,10 @@ object AerialSettings {
     }
 
     fun chooseHomeColumns(columns: Int) {
-        if (columns !in HOME_COLUMNS) return
-        chosenColumns = columns
-        app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putInt("home_columns", columns) }
+        val columnCount = columns.coerceIn(COLUMNS_MIN, COLUMNS_MAX)
+        if (columnCount == chosenColumns) return
+        chosenColumns = columnCount
+        app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putInt("home_columns", columnCount) }
     }
 
     fun choosePeekNextRow(on: Boolean) {
@@ -456,15 +465,15 @@ object AerialSettings {
     }
 
     fun chooseIconScale(percent: Int) {
-        if (percent !in ICON_SCALES) return
-        iconScale = percent
-        app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putInt("icon_scale", percent) }
+        val scale = percent.coerceIn(ICON_MIN, ICON_MAX)
+        iconScale = scale
+        app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putInt("icon_scale", scale) }
     }
 
     fun chooseNameScale(percent: Int) {
-        if (percent !in NAME_SCALES) return
-        nameScale = percent
-        app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putInt("name_scale", percent) }
+        val scale = percent.coerceIn(NAME_MIN, NAME_MAX)
+        nameScale = scale
+        app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putInt("name_scale", scale) }
     }
 
     fun chooseIconPlate(style: Int) {

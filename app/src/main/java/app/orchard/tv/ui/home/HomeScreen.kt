@@ -167,6 +167,9 @@ private val GridMargin = 56.dp
 /** 一个图标块的边长：固定，不随每行数量变。 */
 internal val IconTile = 62.dp
 
+/** 一排里两个图标之间最少留的间距：列数多到放不下时用。 */
+private val MinTileGap = 4.dp
+
 /** The highest the row above may sit once Home has scrolled into the grid: clear of the status pill. */
 private val RowAboveTop = 72.dp
 
@@ -195,7 +198,10 @@ private class GridMetrics(screenW: Dp, screenH: Dp, val columns: Int, oneRow: Bo
      * 图标大小固定，不随「每行几个」缩放：改每行数量只改间距（零跑：图标不能被压小）。
      * 62dp 是 960dp 画布上一行放 12 个还能留出间距的上限。
      */
-    private val cellW = IconTile * scale
+    private val avail = screenW - margin * 2
+    /** 20 个一排时 62dp 放不下：这时才让步，按剩余宽度缩到放得下为止（间距最少 4dp）。 */
+    private val fitW = (avail - MinTileGap * (columns - 1)).div(columns.toFloat())
+    private val cellW = minOf(IconTile * scale, fitW)
     /** A tile as drawn: [cellW], smaller at the icon size chosen in Personalize. */
     val tileW = cellW
     // 方块图标 + 下面一行名字，像手机桌面那样排。

@@ -10,6 +10,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import android.view.KeyEvent as NativeKeyEvent
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -22,6 +23,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -34,6 +36,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -113,7 +116,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.pointerInput
 
 /**
  * Wallpaper and screensaver, chosen on the TV. A sheet rises from the bottom and leaves the top of
@@ -244,22 +252,28 @@ fun WallpaperSheet(
                         listOf(true to R.string.st_peek_show, false to R.string.st_peek_hide),
                         AerialSettings.peekNextRow, AerialSettings::choosePeekNextRow,
                     )
-                    Choices(
+                    SliderChoice(
                         R.string.st_columns, stringResource(R.string.st_columns_hint), note,
-                        AerialSettings.HOME_COLUMNS.map { it to it.toString() },
-                        AerialSettings.homeColumns, AerialSettings::chooseHomeColumns,
+                        AerialSettings.COLUMNS_MIN, AerialSettings.COLUMNS_MAX, step = 1,
+                        current = AerialSettings.homeColumns,
+                        format = { "$it" },
+                        choose = AerialSettings::chooseHomeColumns,
                     )
                     // How big a tile is, for a screen watched close up.
-                    Choices(
+                    SliderChoice(
                         R.string.st_icon_size, stringResource(R.string.st_icon_size_hint), note,
-                        AerialSettings.ICON_SCALES.map { it to "$it%" },
-                        AerialSettings.iconScale, AerialSettings::chooseIconScale,
+                        AerialSettings.ICON_MIN, AerialSettings.ICON_MAX, AerialSettings.ICON_STEP,
+                        current = AerialSettings.iconScale,
+                        format = { "$it%" },
+                        choose = AerialSettings::chooseIconScale,
                     )
                     // 图标名字的大小：车机屏幕小，名字默认比图标缩一号。
-                    Choices(
+                    SliderChoice(
                         R.string.st_name_size, stringResource(R.string.st_name_size_hint), note,
-                        AerialSettings.NAME_SCALES.map { it to "$it%" },
-                        AerialSettings.nameScale, AerialSettings::chooseNameScale,
+                        AerialSettings.NAME_MIN, AerialSettings.NAME_MAX, AerialSettings.NAME_STEP,
+                        current = AerialSettings.nameScale,
+                        format = { "$it%" },
+                        choose = AerialSettings::chooseNameScale,
                     )
                     // The car's own switches beside the apps, one tap each.
                     Choices(
@@ -752,6 +766,75 @@ private fun <T> Choices(
                     rowStart = index == 0,
                     rowEnd = index == options.lastIndex,
                 ) { choose(value) }
+            }
+        }
+    }
+}
+
+/**
+ * 数值用滑杆选（车机上比一排骨牌稳）：左右键一次走一档，手指左右拖也一档一档走，
+ * 右边写当前值。[min]~[max] 由调用方给，区间之外的值一律夹回来。
+ */
+@Composable
+private fun SliderChoice(
+    label: Int,
+    hint: String?,
+    note: (String?) -> Unit,
+    min: Int,
+    max: Int,
+    step: Int,
+    current: Int,
+    format: (Int) -> String,
+    choose: (Int) -> Unit,
+) {
+    val span = (max - min).coerceAtLeast(1)
+    val stops = (span / step.coerceAtLeast(1)).coerceAtLeast(1)
+    fun move(by: Int) = choose((current + by * step).coerceIn(min, max))
+    SettingRow(label, hint, note) {
+        Pressable(
+            onClick = {},
+            focusedScale = 1.03f,
+            modifier = Modifier.width(330.dp),
+            onKey = { e ->
+                val code = e.nativeKeyEvent.keyCode
+                if (code != NativeKeyEvent.KEYCODE_DPAD_LEFT && code != NativeKeyEvent.KEYCODE_DPAD_RIGHT) return@Pressable false
+                if (e.type == KeyEventType.KeyDown) move(if (code == NativeKeyEvent.KEYCODE_DPAD_RIGHT) 1 else -1)
+                true
+            },
+        ) { state ->
+            val fg = if (state.focused) Palette.OnFocus else Palette.Label
+            val fraction = ((current - min).toFloat() / span).coerceIn(0f, 1f)
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(14.dp))
+                    .drawBehind { drawRect(if (state.focused) Palette.Focus else Palette.Fill) }
+                    .pointerInput(min, max, step) {
+                        var travelled = 0f
+                        detectHorizontalDragGestures(onDragStart = { travelled = 0f }) { change, dx ->
+                            change.consume()
+                            travelled += dx
+                            val pitch = size.width.toFloat() / stops
+                            while (travelled >= pitch) { move(1); travelled -= pitch }
+                            while (travelled <= -pitch) { move(-1); travelled += pitch }
+                        }
+                    }
+                    .height(40.dp)
+                    .padding(horizontal = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Canvas(Modifier.weight(1f).height(6.dp)) {
+                    val r = CornerRadius(size.height / 2)
+                    drawRoundRect(fg.copy(alpha = 0.22f), cornerRadius = r)
+                    drawRoundRect(fg, size = Size(size.width * fraction, size.height), cornerRadius = r)
+                }
+                BasicText(
+                    format(current),
+                    style = Type.Headline.copy(color = fg, textAlign = TextAlign.End),
+                    modifier = Modifier.widthIn(min = 52.dp),
+                    maxLines = 1,
+                )
             }
         }
     }

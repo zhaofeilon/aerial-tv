@@ -170,8 +170,8 @@
     <string name="st_icon_plate_dim">暗色</string>
     <string name="st_icon_plate_color">彩色</string>
     <string name="st_name_size">图标名字大小</string>
-    <string name="st_name_size_hint">图标下面名字的字号。车机屏幕近看，字小一点更清爽。</string>
-    <string name="st_icon_size_hint">应用图标的大小，屏幕看着近就调小一点。</string>
+    <string name="st_name_size_hint">图标下面名字的字号，30%~120% 自选：左右键或拖动滑杆，一次 5%。</string>
+    <string name="st_icon_size_hint">图标大小，30%~120% 自选：左右键或拖动滑杆，一次 5%。</string>
     <string name="st_vehicle">车况卡片</string>
     <string name="st_bt_drop">蓝牙自动断开</string>
     <string name="st_bt_drop_hint">车机或手机每次把蓝牙音频连上，Aerial 立刻断开（音乐和通话两条链路都断）。蓝牙本身和配对都保持，不用手动点。</string>
@@ -294,7 +294,7 @@
     <string name="weather_high_low">最高 %1$d℃  最低 %2$d℃</string>
     <string name="weather_hours_ago">%d 小时前</string>
     <string name="st_columns">每排 App</string>
-    <string name="st_columns_hint">主屏幕和文件夹里每排放几个 App。6 个一眼看到更多；4 个图标更大，离得远也看得清。</string>
+    <string name="st_columns_hint">主屏幕和文件夹里每排放几个 App，4 到 20 个自选：左右键或拖动滑杆，一次变一个。</string>
     <string name="st_peek">第二排</string>
     <string name="st_peek_show">露出一点</string>
     <string name="st_peek_hide">不露出</string>
