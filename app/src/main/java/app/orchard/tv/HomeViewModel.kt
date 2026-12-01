@@ -418,17 +418,16 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         }
         AppCatalog.kidsCandidates = kidsCandidates
         if (kids) noteKidsPackages()
-        val slotted = arrangement.home.map { e -> arrangement.slots[e.key]?.let { e.copy(slot = it) } ?: e }
-        AppCatalog.home = slotted
-        AppCatalog.folderApps = arrangement.folders
-        AppCatalog.hiddenApps = arrangement.hidden
-        AppCatalog.folders = slotted.filter { it.folder != null }
-        folderApps = arrangement.folders
-        hiddenApps = arrangement.hidden
         apps = when {
             Restricted.active -> Restricted.allowed.mapNotNull { key -> kidsCandidates.firstOrNull { it.key == key } }
-            else -> AerialSettings.previewApps.takeIf { it > 0 }?.let { slotted.take(it) } ?: slotted
+            else -> AerialSettings.previewApps.takeIf { it > 0 }?.let { arrangement.home.take(it) } ?: arrangement.home
         }
+        AppCatalog.home = arrangement.home
+        AppCatalog.folderApps = arrangement.folders
+        AppCatalog.hiddenApps = arrangement.hidden
+        AppCatalog.folders = arrangement.home.filter { it.folder != null }
+        folderApps = arrangement.folders
+        hiddenApps = arrangement.hidden
     }
 
     /** Each input intent's player package, by the intent's URI: resolving it is a PackageManager query. */
@@ -721,10 +720,7 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         if (from < 0) return
         val to = (from + delta).coerceIn(0, list.lastIndex)
         if (to == from) return
-        if (folder != null) { store.moveInFolder(key, list[to].key); arrange(); return }
-        // 铺满模式是「按格子」摆的：挪一格就落到隔壁那块瓷砖的格子上（空槽跳过）。
-        val slot = list[to].slot
-        if (AerialSettings.fillHome && slot >= 0) store.placeAt(key, slot) else store.move(key, list[to].key)
+        if (folder != null) store.moveInFolder(key, list[to].key) else store.move(key, list[to].key)
         arrange()
     }
 
@@ -737,17 +733,6 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         if (key == target) return
         val folder = movingInFolder
         if (folder != null) store.moveInFolder(key, target) else store.move(key, target)
-        arrange()
-    }
-
-    /**
-     * 铺满模式：把正在移动的 App 放到第 [slot] 格上。格子空着就直接落在那，被别的 App 占着
-     * 就跟它换个位，中间空出来的格子仍旧空着。
-     */
-    fun placeAt(slot: Int) {
-        val key = movingKey ?: return
-        if (movingInFolder != null || slot < 0) return
-        store.placeAt(key, slot)
         arrange()
     }
 

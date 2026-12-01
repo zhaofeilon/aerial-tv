@@ -327,13 +327,6 @@ private class GridMetrics(screenW: Dp, screenH: Dp, val columns: Int, oneRow: Bo
         return Pair(rowLeft + pitchX * (index % columns), y)
     }
 
-    /** 屏幕上一点落在哪一格（铺满模式用来判断手指点的空槽）：按行距、列距换算，夹在屏幕内。 */
-    fun slotAt(x: Dp, y: Dp, columns: Int): Int {
-        val col = ((x - rowLeft).value / pitchX.value).roundToInt().coerceIn(0, columns - 1)
-        val row = ((y - topRowY).value / pitchY.value).roundToInt().coerceIn(0, (shelfRows - 1).coerceAtLeast(0))
-        return row * columns + col
-    }
-
     fun scrollFor(row: Int, rows: Int): Dp {
         if (row <= 0) return 0.dp
         val wanted = topRowY + pitchY * row - restY
@@ -395,10 +388,7 @@ fun HomeScreen(
     var lastFocusedIndex by remember { mutableStateOf(0) }
     val focusedIndex = apps.indexOfFirst { it.key == focusedKey }
     val columns = AerialSettings.homeColumns
-    val focusedRow = if (pillFocused || focusedIndex < 0) 0 else if (AerialSettings.fillHome) {
-        // 铺满模式看的是格子编号（有空格，index 换算出来的行数不作数）。
-        ((apps.getOrNull(focusedIndex)?.slot?.takeIf { it >= 0 } ?: focusedIndex) / columns.coerceAtLeast(1))
-    } else focusedIndex / columns
+    val focusedRow = if (pillFocused || focusedIndex < 0) 0 else focusedIndex / columns
     // Kids mode's lock covers Home: nothing under it takes focus.
     val kidsLock = if (Restricted.active) Restricted.lock else null
     val gridEnabled = overlay == Overlay.None && kidsLock == null
@@ -657,8 +647,7 @@ fun HomeScreen(
         val metrics = remember(maxWidth, maxHeight, columns, oneRow, plateNames, peek, hasPlate, largeClock, clockRightNow, ccLeftNow, bottomInset, tileScale, fillGrid) {
             GridMetrics(maxWidth, maxHeight - bottomInset, columns, oneRow, plateNames, peek, hasPlate, largeClock, clockRightNow, ccLeftNow, tileScale, fillGrid)
         }
-        // 铺满模式整屏都是格子，不用往下滚，也就没有「还在搁板上 / 已经进了网格」之分。
-        val inGrid = if (fillGrid) false else focusedRow >= if (oneRow) 1 else 2
+        val inGrid = if (fillGrid) focusedRow >= metrics.shelfRows else focusedRow >= if (oneRow) 1 else 2
         val collapsePx = with(density) { metrics.collapse.toPx() }
 
         // Into the grid as from one row: the first row whole at the top. Two rows go in a row
@@ -947,37 +936,20 @@ fun HomeScreen(
                 // The rows below the shelf stay out of sight until Home scrolls to them: in one row
                 // unless set to peek; in two rows always, as the second row already shows there are more.
                 val hiddenFrom = when {
-                    fillGrid -> Int.MAX_VALUE
                     !oneRow -> columns * 2
                     !peek -> columns
                     else -> Int.MAX_VALUE
                 }
-                // 铺满模式「移动」时，屏幕上的空格也能点：点哪一格就放到哪一格（手机桌面上
-                // 就是这么把图标拖到空位上的）。瓷砖画在后面，所以先点的仍然是瓷砖本身。
-                if (fillGrid && moving != null) Box(
-                    Modifier
-                        .fillMaxSize()
-                        .pointerInput(metrics, columns, moving) {
-                            detectTapGestures { p ->
-                                val x = with(density) { p.x.toDp() }
-                                val y = with(density) { p.y.toDp() }
-                                vm.placeAt(metrics.slotAt(x, y, columns))
-                                vm.endMove()
-                            }
-                        },
-                )
                 apps.forEachIndexed { index, app ->
-                    // 铺满模式按格子编号摆放（格子之间可以空着），其它布局仍是第几个就排第几个。
-                    val gridIndex = if (fillGrid) app.slot.takeIf { it >= 0 } ?: index else index
                     key(app.key) {
-                        val (x, y) = metrics.slot(gridIndex, onTop = !inGrid)
+                        val (x, y) = metrics.slot(index, onTop = !inGrid)
                         val slotPx = with(density) { IntOffset(x.roundToPx(), y.roundToPx()) }
                         val slot = animateIntOffsetAsState(
                             slotPx,
                             spring(dampingRatio = 0.86f, stiffness = Spring.StiffnessMediumLow),
                             label = "slot",
                         )
-                        val saverFade = { ((toSaver.value - 0.05f * (gridIndex % columns)) / 0.6f).coerceIn(0f, 1f) }
+                        val saverFade = { ((toSaver.value - 0.05f * (index % columns)) / 0.6f).coerceIn(0f, 1f) }
                         AppTile(
                             app = app,
                             width = metrics.tileW,
@@ -1006,37 +978,27 @@ fun HomeScreen(
                                 // While moving, tapping a tile puts the app there; tapping the app
                                 // itself is done.
                                 else if (mover == app.key) vm.endMove()
-                                else if (fillGrid) {
-                                    // 铺满模式：点哪一格就放到哪一格（空格也认）。
-                                    vm.placeAt(app.slot)
-                                    runCatching { requester(mover).requestFocus() }
-                                } else {
+                                else {
                                     vm.moveBy(index - apps.indexOfFirst { it.key == mover })
                                     runCatching { requester(mover).requestFocus() }
                                 }
                             },
                             onDragStart = {
-                                dragAnchor = gridIndex
+                                dragAnchor = index
                                 vm.startMove(app.key)
                             },
                             onDrag = { d ->
-                                val anchor = dragAnchor.takeIf { it >= 0 } ?: gridIndex
+                                val anchor = dragAnchor.takeIf { it >= 0 } ?: index
                                 val columnsNow = columns.coerceAtLeast(1)
                                 val dx = with(density) { d.x.toDp().value }
                                 val dy = with(density) { d.y.toDp().value }
                                 val col = (anchor % columnsNow + (dx / metrics.pitchX.value).roundToInt())
                                     .coerceIn(0, columnsNow - 1)
                                 val row = (anchor / columnsNow + (dy / metrics.pitchY.value).roundToInt())
-                                    // 铺满模式只落在屏幕放得下的那几排里。
-                                    .coerceIn(0, if (fillGrid) (metrics.shelfRows - 1).coerceAtLeast(0) else Int.MAX_VALUE)
-                                val at = row * columnsNow + col
-                                // 铺满模式落在格子上：空地儿就落进去，占着就换个位，不动别人。
-                                if (vm.movingKey == app.key) {
-                                    if (fillGrid) vm.placeAt(at)
-                                    else {
-                                        val target = at.coerceIn(0, apps.lastIndex)
-                                        if (apps.getOrNull(target)?.key != app.key) vm.moveTo(apps[target].key)
-                                    }
+                                    .coerceAtLeast(0)
+                                val target = (row * columnsNow + col).coerceIn(0, apps.lastIndex)
+                                if (vm.movingKey == app.key && apps.getOrNull(target)?.key != app.key) {
+                                    vm.moveTo(apps[target].key)
                                 }
                             },
                             onDragEnd = {
@@ -1060,18 +1022,18 @@ fun HomeScreen(
                                 // the focus zoom and rounded clip on Android 9 (issue #725).
                                 .offset { IntOffset(0, (saverFade() * 18.dp.toPx()).roundToInt()) }
                                 .then(
-                                    if (gridIndex >= hiddenFrom) Modifier.graphicsLayer {
+                                    if (index >= hiddenFrom) Modifier.graphicsLayer {
                                         alpha = (scroll.value / collapsePx * 2.5f).coerceIn(0f, 1f)
                                         // No offscreen buffer: it would clip the focus frame to the tile.
                                         compositingStrategy = CompositingStrategy.ModulateAlpha
                                     } else Modifier,
                                 ),
-                            rowEnd = gridIndex % columns == columns - 1 || index == apps.lastIndex,
+                            rowEnd = index % columns == columns - 1 || index == apps.lastIndex,
                             // On the glass plate only with every name shown (an earlier build showed
                             // the focused one alone there, but it sat oddly on the glass).
                             // A car switch already carries its name inside the tile.
-                            showName = plate == null || gridIndex >= columns * metrics.shelfRows || plateNames,
-                            nameOnPlate = plate != null && gridIndex < columns * metrics.shelfRows,
+                            showName = plate == null || index >= columns * metrics.shelfRows || plateNames,
+                            nameOnPlate = plate != null && index < columns * metrics.shelfRows,
                         )
                     }
                 }

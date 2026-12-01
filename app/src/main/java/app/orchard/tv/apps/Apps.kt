@@ -57,11 +57,6 @@ data class AppEntry(
      * sends that car-control broadcast (MainActivity.launch), so [component] is never started.
      */
     val carAction: String? = null,
-    /**
-     * 铺满模式下这块瓷砖坐在哪一格（自由摆放：格子之间允许空着）。-1 表示没落位，按顺序排；
-     * 单排、双排这些「一排排挨着」的布局不看它。
-     */
-    val slot: Int = -1,
 ) {
     val key: String get() = packageName
 
