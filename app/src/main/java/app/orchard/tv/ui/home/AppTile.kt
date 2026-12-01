@@ -642,8 +642,9 @@ object TileFaces {
      * Sizes worked out exactly as AppTile's: a face of another size is simply made there.
      */
     suspend fun prepare(arts: List<TileArt>, screenW: Int, density: Float, focused: Boolean = false) = coroutineScope {
-        val tileW = restTileWidth((screenW / density).dp, AerialSettings.homeColumns).value * density * AerialSettings.tileScale
-        val tileH = tileW * 9f / 16f
+        // 图标大小固定：与 HomeScreen 的 GridMetrics 一致，换每行数量不再改瓷砖尺寸。
+        val tileW = IconTile.value * density * AerialSettings.tileScale
+        val tileH = tileW
         val w = tileW.roundToInt()
         val h = tileH.roundToInt()
         val fw = if (focused) focusedPx(tileW) else w

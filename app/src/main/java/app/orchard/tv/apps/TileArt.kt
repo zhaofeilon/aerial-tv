@@ -102,20 +102,11 @@ object TileArtFactory {
     }
 
     /**
-     * Sizes the artwork for AerialSettings.homeColumns; true when that changed it, and the tiles
-     * want drawing again. 176dp: the 147dp tile of five a row at its 1.15× focus scale, with a
-     * little to spare; 222dp the 187dp one of four. Six a row stays at five's: it is smaller still.
+     * 图标大小固定（零跑：换每行数量只改间距，图标不缩），素材尺寸也就固定：不再跟着列数变。
+     * true 表示尺寸变了、瓷砖要重画——这里恒定不返回 true。
      */
     fun fitColumns(): Boolean {
-        val dp = when (AerialSettings.homeColumns) {
-            4 -> 222
-            5 -> 176
-            6 -> 147
-            8 -> 108
-            10 -> 84
-            else -> 68
-        }
-        val w = (dp * density).roundToInt().coerceIn(352, 888)
+        val w = (176 * density).roundToInt().coerceIn(352, 888)
         if (w == W) return false
         W = w
         // 车机上的图标是圆角方块，素材也出成方形。

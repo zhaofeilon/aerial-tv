@@ -164,6 +164,9 @@ private const val CC_WARM_AFTER_MS = 3_000L
 
 private val GridMargin = 56.dp
 
+/** 一个图标块的边长：固定，不随每行数量变。 */
+internal val IconTile = 62.dp
+
 /** The highest the row above may sit once Home has scrolled into the grid: clear of the status pill. */
 private val RowAboveTop = 72.dp
 
@@ -188,16 +191,31 @@ private class GridMetrics(screenW: Dp, screenH: Dp, val columns: Int, oneRow: Bo
     val margin = GridMargin
     val gap = gridGap(columns)
 
-    /** The width a column gives a tile, before [scale]. */
-    private val cellW = restTileWidth(screenW, columns)
+    /**
+     * 图标大小固定，不随「每行几个」缩放：改每行数量只改间距（零跑：图标不能被压小）。
+     * 62dp 是 960dp 画布上一行放 12 个还能留出间距的上限。
+     */
+    private val cellW = IconTile * scale
     /** A tile as drawn: [cellW], smaller at the icon size chosen in Personalize. */
-    val tileW = cellW * scale
+    val tileW = cellW
     // 方块图标 + 下面一行名字，像手机桌面那样排。
     val tileH = tileW
-    val pitchX = cellW + gap
 
-    /** Room a smaller tile leaves in its column on either side, so the row stays centred. */
-    val slotInset = (cellW - tileW) / 2f
+    /** 每行 [columns] 个时，摊开占满一行的间距；图标本身不变。 */
+    private val rowW = minOf(screenW - margin * 2, tileW * columns)
+    private val slack = (screenW - margin * 2 - tileW * columns).coerceAtLeast(0.dp)
+    val gapX = if (columns > 1) (slack / (columns - 1)).coerceAtLeast(4.dp) else 0.dp
+    val pitchX = tileW + gapX
+
+    /** 整排宽 [rowW] 时左边留的空白，让整排居中；不用 [columns] 撑满。 */
+    private val rowLeft = (screenW - rowW) / 2f
+    val slotInset = 0.dp
+
+    /** 词板（搁板底板）的左沿，与整排左右对齐。 */
+    fun rowLeftForPlate(): Dp = rowLeft
+
+    /** 词板的右沿。 */
+    fun rowRightForPlate(): Dp = rowLeft + rowW
     val pitchY = tileH + 50.dp
 
     /**
@@ -290,7 +308,7 @@ private class GridMetrics(screenW: Dp, screenH: Dp, val columns: Int, oneRow: Bo
             row == 1 && onTop && shelfRows > 1 -> topRowY + shelfSecond
             else -> topRowY + pitchY * row + if (row > 0 && onTop) firstGap else 0.dp
         }
-        return Pair(margin + slotInset + pitchX * (index % columns), y)
+        return Pair(rowLeft + pitchX * (index % columns), y)
     }
 
     fun scrollFor(row: Int, rows: Int): Dp {
@@ -785,9 +803,9 @@ fun HomeScreen(
             val plate = if (apps.isEmpty() || !AerialSettings.homePlate) null else with(density) {
                 val second = if (metrics.shelfRows > 1) metrics.shelfSecond else 0.dp
                 Rect(
-                    (metrics.margin + metrics.slotInset - PlatePadH).toPx(),
+                    (metrics.rowLeftForPlate() - PlatePadH).toPx(),
                     (metrics.topRowY - PlatePadV).toPx(),
-                    (metrics.margin + metrics.slotInset + metrics.pitchX * (columns - 1) + metrics.tileW + PlatePadH).toPx(),
+                    (metrics.rowRightForPlate() + PlatePadH).toPx(),
                     (metrics.topRowY + metrics.tileH + PlatePadV + metrics.firstGap + second).toPx(),
                 )
             }
@@ -1103,7 +1121,7 @@ fun HomeScreen(
             movingKey = moving?.takeIf { vm.movingInFolder != null },
             tileW = metrics.tileW,
             tileH = metrics.tileH,
-            gap = metrics.gap,
+            gap = metrics.gapX,
             columns = columns,
             onLaunch = onLaunch,
             onLongPress = { app, bounds ->
