@@ -23,6 +23,12 @@ android {
         versionName = "2.21"
         // `./gradlew -Pdiag ...`: a build for one reporter's TV whose logcat shows no app lines;
         // see system/DiagLog.kt.
+        // `./gradlew -Ptvtest ...`: a copy under another package (app.orchard.tv.c11test), to sit
+        // beside an installed Aerial on the owner's TV without touching its data.
+        if (project.hasProperty("tvtest")) {
+            applicationIdSuffix = ".c11test"
+            versionNameSuffix = "-tvtest"
+        }
         val diag = project.hasProperty("diag")
         buildConfigField("boolean", "DIAG", diag.toString())
         if (diag) versionNameSuffix = "-diag"

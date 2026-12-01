@@ -349,7 +349,8 @@ private const val FILM_SAVER_WAIT_MS = 10_000L
 internal const val CLOCK_BACK_MS = 1000
 
 /** 空白处连点三次开屏幕保护：三下之间最长隔这么久。 */
-private const val TripleTapMs = 1200L
+/** 单指横滑必须在这么久之内滑完，更慢的是拖列表或挪图标，不是翻壁纸。 */
+private const val SwipeMs = 700L
 
 /** How long Control Center takes to come in before a picture of Home stands in for it. */
 private const val HOME_SHOT_AFTER_MS = 450L
@@ -775,36 +776,22 @@ fun HomeScreen(
                     },
                 )
                 // While moving an app, a tap on empty space ends the move, as OK does.
-                // 车机上没有遥控器：空白处连点三次 = 开屏幕保护。
                 .pointerInput(movingNow, overlay, vm.screensaverVisible) {
-                    var taps = mutableListOf<Long>()
                     detectTapGestures { _ ->
-                        if (movingNow != null) {
-                            vm.endMove()
-                            return@detectTapGestures
-                        }
-                        if (overlay != Overlay.None || vm.screensaverVisible) {
-                            taps.clear()
-                            return@detectTapGestures
-                        }
-                        val at = android.os.SystemClock.uptimeMillis()
-                        taps = taps.filter { at - it <= TripleTapMs }.toMutableList()
-                        taps.add(at)
-                        if (taps.size >= 3) {
-                            taps.clear()
-                            onStartScreensaver()
-                        }
+                        if (movingNow != null) vm.endMove()
                     }
                 }
-                // Two fingers sliding sideways step through the wallpapers, as a phone's pages do.
-                // Watched on the Initial pass and never consumed, so one finger still launches an
-                // app and drags the grid as before; off while a panel or folder is open, an app is
+                // 单指左右滑 = 换壁纸；三指下滑 = 开屏幕保护（原来是空白处连点三次）。
+                // Watched on the Initial pass and never consumed, so one finger still taps an app
+                // open and drags the grid up and down; off while a panel or folder is open, an app is
                 // being moved, or the screensaver shows.
                 .pointerInput(gridEnabled, movingNow, overlay, vm.screensaverVisible) {
                     if (!gridEnabled || movingNow != null || overlay != Overlay.None || vm.screensaverVisible) return@pointerInput
-                    // Far enough that a hand resting on the screen does not switch a wallpaper,
-                    // and more sideways than up or down, so the grid's drag never doubles as one.
-                    val slop = 110.dp.toPx()
+                    // 手放上去不动不会换：横向要滑得够远，三指要向下滑得够远，且方向要够正。
+                    val sideSlop = 110.dp.toPx()
+                    val downSlop = 90.dp.toPx()
+                    var fingers = 0
+                    var downAt = 0L
                     var fromX = Float.NaN
                     var fromY = 0f
                     var toX = 0f
@@ -813,21 +800,31 @@ fun HomeScreen(
                         while (true) {
                             val event = awaitPointerEvent(PointerEventPass.Initial)
                             val pressed = event.changes.filter { it.pressed }
-                            if (pressed.size >= 2) {
+                            if (pressed.isNotEmpty()) {
                                 val x = pressed.map { it.position.x }.average().toFloat()
                                 val y = pressed.map { it.position.y }.average().toFloat()
-                                if (fromX.isNaN()) { fromX = x; fromY = y }
+                                if (fromX.isNaN()) {
+                                    fingers = pressed.size
+                                    downAt = android.os.SystemClock.uptimeMillis()
+                                    fromX = x
+                                    fromY = y
+                                }
                                 toX = x
                                 toY = y
-                            } else if (pressed.isEmpty() && !fromX.isNaN()) {
-                                // Every finger off the screen: one swipe, one wallpaper.
+                            } else if (!fromX.isNaN()) {
+                                // Every finger off the screen: one gesture, one thing.
                                 val dx = toX - fromX
                                 val dy = toY - fromY
-                                if (abs(dx) > slop && abs(dx) > abs(dy) * 1.5f) {
-                                    // Sliding left brings the next one in, as a page turns.
+                                val held = android.os.SystemClock.uptimeMillis() - downAt
+                                if (fingers >= 3 && dy > downSlop && abs(dy) > abs(dx) * 1.5f) {
+                                    onStartScreensaver()
+                                } else if (fingers == 1 && held < SwipeMs && abs(dx) > sideSlop && abs(dx) > abs(dy) * 2f) {
+                                    // Sliding left brings the next one in, as a page turns. Held
+                                    // longer, it is the grid's or a tile's drag, not a page turn.
                                     Wallpapers.step(if (dx < 0f) 1 else -1)?.let(Wallpapers::select)
                                 }
                                 fromX = Float.NaN
+                                fingers = 0
                             }
                         }
                     }
