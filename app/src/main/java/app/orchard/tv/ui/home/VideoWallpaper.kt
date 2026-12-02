@@ -2,6 +2,7 @@ package app.orchard.tv.ui.home
 
 import android.graphics.Bitmap
 import android.media.MediaMetadataRetriever
+import android.os.Handler
 import android.view.SurfaceView
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
@@ -27,7 +28,12 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.VideoSize
+import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.Renderer
+import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
+import androidx.media3.exoplayer.video.MediaCodecVideoRenderer
+import androidx.media3.exoplayer.video.VideoRendererEventListener
 import app.orchard.tv.ui.components.FilmSlot
 import app.orchard.tv.settings.AerialSettings
 import app.orchard.tv.system.DiagLog
@@ -165,7 +171,10 @@ fun VideoWallpaper(
         // The first film's shape, where it has played before: the view and the scaling are right
         // from its first frame, not after it (TCL MT5879 showed a turned film squeezed for a moment).
         if (first >= 0) filmShapes[films[first].id]?.let { shape = it }
-        return ExoPlayer.Builder(context).build().apply {
+        // 车机上影片是 2560×1440，硬解不一定支持这个尺寸；默认不开 fallback 时解码器初始化失败就
+        // 一直停在静态图上（用户 2026-12-02 反馈）。这里打开 fallback，并把实际用到的解码器记下来。
+        val renderers = DecoderLoggedRenderers(context).setEnableDecoderFallback(true)
+        return ExoPlayer.Builder(context, renderers).build().apply {
             volume = 0f
             trackSelectionParameters = trackSelectionParameters.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, true).build()
             repeatMode = Player.REPEAT_MODE_ALL
@@ -178,6 +187,7 @@ fun VideoWallpaper(
                     rendered = true
                     failures = 0
                     showing = isPlaying
+                    DiagLog.i("video wallpaper first frame (showing $showing)")
                 }
 
                 override fun onIsPlayingChanged(isPlaying: Boolean) {
@@ -234,7 +244,8 @@ fun VideoWallpaper(
                 }
 
                 override fun onPlayerError(error: PlaybackException) {
-                    DiagLog.i("video wallpaper failed (${error.errorCodeName})")
+                    DiagLog.i("video wallpaper failed (${error.errorCodeName}) ${error.message.orEmpty().take(120)}" +
+                        (error.cause?.let { ", ${it.javaClass.simpleName} ${it.message.orEmpty().take(120)}" } ?: ""))
                     // Behind an app or a screensaver the decoder is theirs: no retry.
                     if (!keepNow) return
                     // The picture rather than the black video plane until a frame comes again; the
@@ -417,6 +428,43 @@ fun VideoWallpaper(
 /** Whether a film of [shape] (width over height, 0 unknown) is the screen's shape, near enough. */
 private fun screenShaped(shape: Float): Boolean =
     shape <= 0f || kotlin.math.abs(shape * Wallpapers.screenH / Wallpapers.screenW - 1f) < SHAPE_SLACK
+
+/**
+ * The player's renderers, logging which decoder the film really got: the car's 1440p films may
+ * fall back to software, and only the name says which path is slow.
+ */
+private class DecoderLoggedRenderers(context: android.content.Context) : DefaultRenderersFactory(context) {
+    override fun buildVideoRenderers(
+        context: android.content.Context,
+        extensionRendererMode: Int,
+        mediaCodecSelector: MediaCodecSelector,
+        enableDecoderFallback: Boolean,
+        eventHandler: Handler,
+        eventListener: VideoRendererEventListener,
+        allowedVideoJoiningTimeMs: Long,
+        out: ArrayList<Renderer>,
+    ) {
+        out += object : MediaCodecVideoRenderer(
+            context, mediaCodecSelector, allowedVideoJoiningTimeMs, enableDecoderFallback,
+            eventHandler, eventListener, MAX_DROPPED_VIDEO_FRAME_COUNT_TO_NOTIFY,
+        ) {
+            override fun onCodecInitialized(
+                name: String,
+                codecConfiguration: androidx.media3.exoplayer.mediacodec.MediaCodecAdapter.Configuration,
+                initializedTimestampMs: Long,
+                initializationDurationMs: Long,
+            ) {
+                DiagLog.i("video wallpaper decoder ${codecConfiguration.codecInfo.name}, ${initializationDurationMs} ms")
+                super.onCodecInitialized(name, codecConfiguration, initializedTimestampMs, initializationDurationMs)
+            }
+        }
+    }
+
+    private companion object {
+        /** ExoPlayer's own default: frames dropped between two dropped-frame callbacks. */
+        const val MAX_DROPPED_VIDEO_FRAME_COUNT_TO_NOTIFY = 50
+    }
+}
 
 /**
  * A film's width over its height as shown, and whether it is kept on its side with the turn in the
