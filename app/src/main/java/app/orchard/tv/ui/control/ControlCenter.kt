@@ -492,10 +492,18 @@ private fun MainPage(
                         if (SystemProbe.setScreenThemeDark(context, dark)) nightTheme = dark
                     }
                 }
+                add {
+                    // 和车控那几个一个样式的一键入口：手势之外，点一下就能进屏幕保护。
+                    // 先把面板收掉，屏幕保护才盖得上（startScreensaver 只置显不关面板）。
+                    RoundButton(Glyph.Photo, stringResource(R.string.cc_screensaver)) {
+                        vm.overlay = Overlay.None
+                        onStartScreensaver()
+                    }
+                }
             }
             // 和能源模式用同一套三列：整行铺满、8dp 间距、每格等权，圆钮在格里居中。
-            // 车机上按钮多（Wi-Fi/热点/蓝牙 + 5 个车控 + 后视镜 + 深浅色 = 9 个）：
-            // 露三排（9 个正好一排不落），再多就按住上下滑动看。
+            // 车机上按钮多（Wi-Fi/热点/蓝牙 + 5 个车控 + 后视镜 + 深浅色 + 屏幕保护 = 10 个）：
+            // 露三排，再多就按住上下滑动看。
             Column(
                 Modifier
                     .heightIn(max = 272.dp)

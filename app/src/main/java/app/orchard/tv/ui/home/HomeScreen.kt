@@ -781,13 +781,13 @@ fun HomeScreen(
                         if (movingNow != null) vm.endMove()
                     }
                 }
-                // 单指左右滑 = 换壁纸；三指下滑 = 开屏幕保护（原来是空白处连点三次）。
-                // Watched on the Initial pass and never consumed, so one finger still taps an app
-                // open and drags the grid up and down; off while a panel or folder is open, an app is
-                // being moved, or the screensaver shows.
+                // 单指左右滑 = 换壁纸；两指下滑 = 开屏幕保护（原来是空白处连点三次，三指下滑
+                // 在车机上测不出，改成两指）。Watched on the Initial pass and never consumed, so
+                // one finger still taps an app open and drags the grid up and down; off while a
+                // panel or folder is open, an app is being moved, or the screensaver shows.
                 .pointerInput(gridEnabled, movingNow, overlay, vm.screensaverVisible) {
                     if (!gridEnabled || movingNow != null || overlay != Overlay.None || vm.screensaverVisible) return@pointerInput
-                    // 手放上去不动不会换：横向要滑得够远，三指要向下滑得够远，且方向要够正。
+                    // 手放上去不动不会换：横向要滑得够远，两指要向下滑得够远，且方向要够正。
                     val sideSlop = 110.dp.toPx()
                     val downSlop = 90.dp.toPx()
                     var fingers = 0
@@ -808,6 +808,10 @@ fun HomeScreen(
                                     downAt = android.os.SystemClock.uptimeMillis()
                                     fromX = x
                                     fromY = y
+                                } else {
+                                    // A second finger often lands a frame late; the gesture counts
+                                    // the most that touched it.
+                                    fingers = maxOf(fingers, pressed.size)
                                 }
                                 toX = x
                                 toY = y
@@ -816,7 +820,7 @@ fun HomeScreen(
                                 val dx = toX - fromX
                                 val dy = toY - fromY
                                 val held = android.os.SystemClock.uptimeMillis() - downAt
-                                if (fingers >= 3 && dy > downSlop && abs(dy) > abs(dx) * 1.5f) {
+                                if (fingers >= 2 && dy > downSlop && abs(dy) > abs(dx) * 1.5f) {
                                     onStartScreensaver()
                                 } else if (fingers == 1 && held < SwipeMs && abs(dx) > sideSlop && abs(dx) > abs(dy) * 2f) {
                                     // Sliding left brings the next one in, as a page turns. Held
