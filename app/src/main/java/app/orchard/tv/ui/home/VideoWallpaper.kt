@@ -152,6 +152,22 @@ fun VideoWallpaper(
     val lastInputNow by rememberUpdatedState(lastInputAt)
     val scope = rememberCoroutineScope()
 
+    // 车机上壁纸一帧不动（用户 2026-12-02）：每 2 秒打一行状态，分清是没进播放（idle/moving）、
+    // 播放器没出帧，还是解码器报错。模拟器上同一段片子正常，说明不是片源和性能。
+    LaunchedEffect(moving, hold) {
+        while (true) {
+            delay(2000)
+            val p = player
+            val want = (moving && (idle || AerialSettings.wallpaperAlwaysMoves)) || hold
+            DiagLog.i(
+                "video wallpaper state: moving $moving, idle $idle, always ${AerialSettings.wallpaperAlwaysMoves}, " +
+                    "play $want, showing $showing, cover ${(cover.value * 100).toInt()}%, " +
+                    "player ${p?.playbackState ?: -1} at ${p?.currentPosition ?: -1} ms, " +
+                    "error ${p?.playerError?.errorCodeName ?: "none"}, surface ${surface != null}",
+            )
+        }
+    }
+
     fun release() {
         player?.release()
         player = null
