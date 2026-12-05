@@ -64,6 +64,10 @@ object BluetoothLinkGuard {
         if (registered) {
             receiver = listener
             Log.i(TAG, "watching the Bluetooth audio link")
+            // 广播只报"状态变化"：Aerial 起来前就挂着、或刚打开开关时已经连上的手机，不会再发事件。
+            // 所以注册时先主动断一次，覆盖"已经在连"的那种。
+            main.removeCallbacks(drop)
+            main.postDelayed(drop, SETTLE_MS)
         } else {
             Log.w(TAG, "can't watch the Bluetooth audio link; leaving it alone")
         }
