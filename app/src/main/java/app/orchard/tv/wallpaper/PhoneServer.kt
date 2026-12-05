@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.graphics.Color
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
+import android.net.wifi.WifiManager
 import android.os.Build
 import android.util.Log
 import androidx.core.content.getSystemService
@@ -615,6 +616,7 @@ class PhoneServer private constructor(private val context: Context, private val 
             return runCatching {
                 PhoneServer(context.applicationContext, token(context)).also {
                     it.start(SOCKET_READ_TIMEOUT, true)
+                    Log.i("AerialDiag", "phone page address " + lanAddress(context))
                     running = it
                 }
             }.onFailure { Log.w(TAG, "could not listen", it) }.getOrNull()
@@ -644,7 +646,56 @@ class PhoneServer private constructor(private val context: Context, private val 
         }
 
         fun lanAddress(context: Context): String? =
-            networkAddress(context) ?: hotspotAddress()
+            accessPointAddress(context) ?: networkAddress(context) ?: hotspotAddress()
+
+        /**
+         * The device's own address on the access point it runs. The access point is not a network in
+         * ConnectivityManager (it is the one handing networks out), so with no Wi-Fi joined the car's
+         * ethernet (192.168.0.3, the gateway to the car's own bus) answers as "the" network first and
+         * the QR code pointed the phone at an address it can never reach (user, 2026-12-05).
+         */
+        private fun accessPointAddress(context: Context): String? {
+            if (!accessPointOn(context)) return null
+            val managed = managedInterfaceNames(context)
+            val free = ownAddresses().filter { (name, _) -> name !in managed }.map { it.second }
+            return free.firstOrNull { it.endsWith(".1") } ?: free.firstOrNull()
+        }
+
+        private fun accessPointOn(context: Context): Boolean {
+            val wifi = context.getSystemService(Context.WIFI_SERVICE) as? WifiManager
+            if (wifi != null) {
+                // isWifiApEnabled is gone from newer SDKs but still there at run time on Android 9.
+                val on = runCatching {
+                    wifi.javaClass.getMethod("isWifiApEnabled").invoke(wifi) as? Boolean
+                }.getOrNull()
+                if (on == true) return true
+            }
+            // Some firmware does not answer isWifiApEnabled; the interface's own name gives it away.
+            return ownAddresses().any { (name, _) -> AP_NAMES.any { name.startsWith(it) } }
+        }
+
+        private fun managedInterfaceNames(context: Context): Set<String> {
+            val cm = context.getSystemService<ConnectivityManager>() ?: return emptySet()
+            return runCatching {
+                cm.allNetworks.mapNotNull { n ->
+                    runCatching { cm.getLinkProperties(n)?.interfaceName }.getOrNull()
+                }
+            }.getOrDefault(emptyList()).toSet()
+        }
+
+        /** Every usable IPv4 address on the interfaces, as (interface, address). */
+        private fun ownAddresses(): List<Pair<String, String>> {
+            val interfaces = runCatching { NetworkInterface.getNetworkInterfaces()?.toList().orEmpty() }
+                .getOrDefault(emptyList())
+            return interfaces
+                .filter { runCatching { it.isUp && !it.isLoopback }.getOrDefault(false) }
+                .flatMap { nic ->
+                    runCatching { nic.inetAddresses.toList() }.getOrDefault(emptyList())
+                        .filterIsInstance<Inet4Address>()
+                        .filterNot { it.isLoopbackAddress || it.isLinkLocalAddress || isBenchmark(it) }
+                        .mapNotNull { address -> address.hostAddress?.let { nic.name to it } }
+                }
+        }
 
         /**
          * The address of the Wi-Fi or Ethernet network the device is on, read from ConnectivityManager.
@@ -677,16 +728,12 @@ class PhoneServer private constructor(private val context: Context, private val 
          * gateway, so an address ending in .1 wins. Null when nothing is up but loopback.
          */
         private fun hotspotAddress(): String? {
-            val interfaces = runCatching { NetworkInterface.getNetworkInterfaces()?.toList().orEmpty() }
-                .getOrDefault(emptyList())
-            val candidates = interfaces
-                .filter { runCatching { it.isUp && !it.isLoopback }.getOrDefault(false) }
-                .flatMap { nic -> runCatching { nic.inetAddresses.toList() }.getOrDefault(emptyList()) }
-                .filterIsInstance<Inet4Address>()
-                .filterNot { it.isLoopbackAddress || it.isLinkLocalAddress || isBenchmark(it) }
-                .mapNotNull { it.hostAddress }
+            val candidates = ownAddresses().map { it.second }
             return candidates.firstOrNull { it.endsWith(".1") } ?: candidates.firstOrNull()
         }
+
+        /** Interface names an access point goes by. */
+        private val AP_NAMES = listOf("ap", "swlan", "softap", "wlan_ap")
 
         /** 198.18.0.0/15, the range proxy apps put their tunnel in; never a home network. */
         private fun isBenchmark(address: InetAddress): Boolean {
