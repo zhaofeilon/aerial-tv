@@ -464,6 +464,16 @@ private class DecoderLoggedRenderers(context: android.content.Context) : Default
             context, mediaCodecSelector, allowedVideoJoiningTimeMs, enableDecoderFallback,
             eventHandler, eventListener, MAX_DROPPED_VIDEO_FRAME_COUNT_TO_NOTIFY,
         ) {
+            /** Hardware first, software still the fallback: see [isVendorHardware]. */
+            override fun getDecoderInfos(
+                mediaCodecSelector: MediaCodecSelector,
+                format: androidx.media3.common.Format,
+                requiresSecureDecoder: Boolean,
+            ): MutableList<androidx.media3.exoplayer.mediacodec.MediaCodecInfo> =
+                super.getDecoderInfos(mediaCodecSelector, format, requiresSecureDecoder)
+                    .sortedByDescending { isVendorHardware(it.name) }
+                    .toMutableList()
+
             override fun onCodecInitialized(
                 name: String,
                 codecConfiguration: androidx.media3.exoplayer.mediacodec.MediaCodecAdapter.Configuration,
@@ -479,6 +489,14 @@ private class DecoderLoggedRenderers(context: android.content.Context) : Default
     private companion object {
         /** ExoPlayer's own default: frames dropped between two dropped-frame callbacks. */
         const val MAX_DROPPED_VIDEO_FRAME_COUNT_TO_NOTIFY = 50
+
+        /**
+         * The car's OMX-VDEC declares a placeholder profile/level list (Baseline/Main at level 1),
+         * so the framework's support check calls every real film unsupported and ExoPlayer would
+         * sort the software decoder first. The hardware decodes 1440p fine when asked; ask it first.
+         */
+        fun isVendorHardware(name: String): Boolean =
+            name.startsWith("OMX.qcom.") || name.startsWith("c2.qti.") || name.startsWith("OMX.ittiam.")
     }
 }
 
