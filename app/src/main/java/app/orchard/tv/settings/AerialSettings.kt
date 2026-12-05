@@ -1,6 +1,7 @@
 package app.orchard.tv.settings
 
 import app.orchard.tv.system.BluetoothLinkGuard
+import app.orchard.tv.system.NavVolumeGuard
 
 import android.content.Context
 import androidx.compose.runtime.getValue
@@ -269,6 +270,13 @@ object AerialSettings {
     var autoDropBluetoothLink by mutableStateOf(true); private set
 
     /**
+     * The car's volume wheel turns the navigation channel while navigation speaks, also when the
+     * prompts come from CarPlay, which the head unit would otherwise leave on the media channel
+     * (NavVolumeGuard; Leapmotor C11 only).
+     */
+    var navWheel by mutableStateOf(true); private set
+
+    /**
      * The time over Aerial's aerial and photo screensavers (issue #240: TCL's firmware puts its own
      * clock over the system screensaver). The clock screensaver is the clock and keeps it.
      */
@@ -378,6 +386,7 @@ object AerialSettings {
         wallpaperAlwaysMoves = prefs.getBoolean("wallpaper_always_moves", false)
         showWeather = prefs.getBoolean("show_weather", true)
         autoDropBluetoothLink = prefs.getBoolean("bt_auto_drop", true)
+        navWheel = prefs.getBoolean("nav_wheel", true)
         screensaverClock = prefs.getBoolean("screensaver_clock", true)
         screensaverCaption = prefs.getBoolean("screensaver_caption", true)
         // Before 1.28 this was on or off; on meant whichever sounds Aerial played.
@@ -578,6 +587,12 @@ object AerialSettings {
         autoDropBluetoothLink = on
         app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putBoolean("bt_auto_drop", on) }
         BluetoothLinkGuard.sync(app)
+    }
+
+    fun chooseNavWheel(on: Boolean) {
+        navWheel = on
+        app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putBoolean("nav_wheel", on) }
+        NavVolumeGuard.sync(app)
     }
 
     fun chooseScreensaverClock(on: Boolean) {

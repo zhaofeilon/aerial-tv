@@ -182,6 +182,8 @@
     <string name="st_vehicle">Car Card</string>
     <string name="st_bt_drop">Drop Bluetooth links</string>
     <string name="st_bt_drop_hint">Whenever the car or the phone brings its Bluetooth audio link up, Aerial drops it again (music and calls). Bluetooth stays on and the pairing stays; nothing has to be tapped.</string>
+    <string name="st_nav_wheel">Wheel sets navigation while it speaks</string>
+    <string name="st_nav_wheel_hint">The head unit keeps media, navigation, speech and calls on separate channels, and the wheel stays on media when CarPlay reads out directions. With this on, Aerial points the wheel at the navigation channel while directions are read out, and puts it back right after. Leapmotor C11 only.</string>
     <string name="st_vehicle_hint">The battery’s charge and the tyre pressures on Home, read from the car’s own gateway.</string>
     <string name="vehicle_soc">Charge</string>
     <string name="vehicle_tp">Tyres</string>

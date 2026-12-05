@@ -315,6 +315,12 @@ fun WallpaperSheet(
                         listOf(false to R.string.st_off, true to R.string.st_on),
                         AerialSettings.autoDropBluetoothLink, AerialSettings::chooseAutoDropBluetoothLink,
                     )
+                    // 车机把声音拆成好几路，音量轮默认对着媒体；导航播报时顶成导航那一路。
+                    Choices(
+                        R.string.st_nav_wheel, stringResource(R.string.st_nav_wheel_hint), note,
+                        listOf(false to R.string.st_off, true to R.string.st_on),
+                        AerialSettings.navWheel, AerialSettings::chooseNavWheel,
+                    )
                     Choices(
                         R.string.st_plate, stringResource(R.string.st_plate_hint), note,
                         listOf(true to R.string.st_plate_glass, false to R.string.st_plate_none),
