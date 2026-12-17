@@ -205,7 +205,7 @@ fun CarCenter(
                             .padding(horizontal = 12.dp, vertical = 10.dp),
                     ) {
                         val columns = AerialSettings.carCenterColumns
-                        val gridAll = CarShortcuts.ALL.filter { it.id !in CarShortcuts.RIGHT_PANEL_IDS }
+                        val gridAll = CarShortcuts.ALL
                         val shownIds = AerialSettings.carCenterControls
                         Row(
                             Modifier.fillMaxWidth(),
@@ -214,7 +214,7 @@ fun CarCenter(
                         ) {
                             BasicText("车辆控制", style = Type.Title)
                             BasicText(
-                                "${shownIds.count { it !in CarShortcuts.RIGHT_PANEL_IDS }} 项",
+                                "${shownIds.size} 项",
                                 style = Type.Caption.copy(color = SoftText),
                             )
                             Spacer(Modifier.weight(1f))
@@ -264,7 +264,6 @@ fun CarCenter(
                         val cols = AerialSettings.carCenterColumns
                         // 扁平顺序：已选按自定义顺序在前，未选（仅编辑时）按默认顺序排在后面。
                         val selected = shownIds.mapNotNull { CarShortcuts.byId(it) }
-                            .filter { it.id !in CarShortcuts.RIGHT_PANEL_IDS }
                         val unselected = if (editing) {
                             gridAll.filter { it.id !in shownIds }
                         } else emptyList()

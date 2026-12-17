@@ -646,11 +646,14 @@ fun HomeScreen(
         // With every name shown, the top row's go on its glass plate, which grows to hold them.
         val plateNames = AerialSettings.showAllNames && hasPlate
         val peek = AerialSettings.peekNextRow && !fillGrid
-        // 桌面左上/右上角不再显示时钟与状态药丸；网格按无时钟布局排版。
+        val largeClock = AerialSettings.largeClock
+        val clockRightNow = AerialSettings.clockRight
+        // Control Center's corner；时钟布局仍按旧的左右角设置计算。
+        val ccLeftNow = AerialSettings.ccLeft
         val bottomInset = AerialSettings.homeBottomInset.dp
         val tileScale = AerialSettings.tileScale
-        val metrics = remember(maxWidth, maxHeight, columns, oneRow, plateNames, peek, hasPlate, bottomInset, tileScale, fillGrid) {
-            GridMetrics(maxWidth, maxHeight - bottomInset, columns, oneRow, plateNames, peek, hasPlate, false, false, false, tileScale, fillGrid)
+        val metrics = remember(maxWidth, maxHeight, columns, oneRow, plateNames, peek, hasPlate, largeClock, clockRightNow, ccLeftNow, bottomInset, tileScale, fillGrid) {
+            GridMetrics(maxWidth, maxHeight - bottomInset, columns, oneRow, plateNames, peek, hasPlate, largeClock, clockRightNow, ccLeftNow, tileScale, fillGrid)
         }
         val inGrid = if (fillGrid) focusedRow >= metrics.shelfRows else focusedRow >= if (oneRow) 1 else 2
         val collapsePx = with(density) { metrics.collapse.toPx() }
@@ -904,7 +907,43 @@ fun HomeScreen(
                     .fillMaxSize()
                     .offset { IntOffset(0, -scroll.value.roundToInt()) },
             ) {
-                // 桌面角落不再显示时钟（主屏幕下滑进入控制中心，桌面保持干净）。
+                // 桌面时钟保留（只保留时钟，不恢复状态/设置药丸）。
+                val clockRight = AerialSettings.clockRight
+                // The large clock stands over the top row; the small one is the time and weather in
+                // one line, top left or top right, so the wallpaper keeps the screen.
+                if (AerialSettings.largeClock) {
+                    ShelfClock(
+                        now = now,
+                        alignEnd = clockRight,
+                        modifier = Modifier
+                            .diagLayer("clock")
+                            .align(if (clockRight) Alignment.TopEnd else Alignment.TopStart)
+                            .padding(horizontal = metrics.margin)
+                            .padding(top = metrics.clockY)
+                            // No offscreen buffer while it fades: it would be the clock's capBox, and the
+                            // Chinese, the icon and the shadows above and below it were cut off (#727).
+                            .graphicsLayer {
+                                alpha = 1f - (scroll.value / collapsePx * 1.6f).coerceIn(0f, 1f)
+                                compositingStrategy = CompositingStrategy.ModulateAlpha
+                            },
+                        toSaver = { clockToSaver.value },
+                        saving = vm.screensaverVisible,
+                        away = carrying,
+                    )
+                } else if (!clockRight) {
+                    CornerClock(
+                        now = now,
+                        modifier = Modifier
+                            .diagLayer("clock")
+                            .padding(start = metrics.margin, top = 28.dp)
+                            .graphicsLayer {
+                                alpha = 1f - (scroll.value / collapsePx * 1.6f).coerceIn(0f, 1f)
+                                compositingStrategy = CompositingStrategy.ModulateAlpha
+                            },
+                        toSaver = { toSaver.value },
+                        saving = vm.screensaverVisible,
+                    )
+                }
                 // The rows below the shelf stay out of sight until Home scrolls to them: in one row
                 // unless set to peek; in two rows always, as the second row already shows there are more.
                 val hiddenFrom = when {
@@ -1015,7 +1054,26 @@ fun HomeScreen(
         homeShot?.let { shot -> Canvas(Modifier.fillMaxSize()) { drawImage(shot) } }
         PanelBackdrop(Wallpapers.frosted.takeIf { Wallpapers.backdrop != null }, { backdropFrost }, { backdropVeil })
 
-        // 桌面左右上角不再显示状态/设置药丸与小钟；控制中心改为从主屏幕下滑打开。
+        // 右上角小钟（不恢复状态/设置药丸）。
+        if (!AerialSettings.largeClock && AerialSettings.clockRight) {
+            CornerClock(
+                now = now,
+                modifier = Modifier
+                    .diagLayer("clock")
+                    .align(Alignment.TopEnd)
+                    .padding(top = 28.dp, end = metrics.margin)
+                    .graphicsLayer {
+                        val base = 1f - (scroll.value / collapsePx * 1.6f).coerceIn(0f, 1f)
+                        val hidden = overlay is Overlay.ControlCenter || overlay is Overlay.CarCenter
+                        alpha = if (hidden) 0f else base
+                        compositingStrategy = CompositingStrategy.ModulateAlpha
+                    },
+                toSaver = { toSaver.value },
+                saving = vm.screensaverVisible,
+            )
+        }
+
+        // 桌面不再显示状态/设置药丸；控制中心改为从主屏幕下滑打开。
         // 旧版 Control Center 仍可通过遥控器 Menu 键或新控制中心里的「设置」进入。
         // Once per process, while Home is idle: Control Center, then Personalize, drawn for a few
         // frames, nearly transparent, so that their first opening is not their first draw (see
