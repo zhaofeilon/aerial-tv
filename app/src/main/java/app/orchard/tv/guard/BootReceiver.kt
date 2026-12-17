@@ -40,6 +40,8 @@ class BootReceiver : BroadcastReceiver() {
         GuardSetup.ensureEnabled(context)
         if (action == Intent.ACTION_LOCKED_BOOT_COMPLETED) return
         GuardSetup.rescanIfMissing(context)
+        // CarDesk 迁移的自动任务：为「开机完成后」的任务排延迟闹钟。
+        runCatching { app.orchard.tv.cardesk.TaskCenter.scheduleBootTasks(context) }
         // Also when Aerial is the default Home: some firmwares start their own launcher at boot
         // regardless (Skyworth/Coolita 8R145, issue #43).
         // A guard that is already running looks at what is in front before taking Home: by the time

@@ -2,7 +2,10 @@ package app.orchard.tv.system
 
 import android.content.Context
 import android.content.Intent
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings
+import org.json.JSONObject
 
 /**
  * 零跑 C11 车机的车控快捷指令。
@@ -105,12 +108,177 @@ object CarControl {
     @Deprecated("用 toggleMirrors", ReplaceWith("toggleMirrors(context)"))
     fun foldMirrors(context: Context) = send(context, CODE_MIRROR_FOLD, 0)
 
+    /** 明确折起或展开后视镜（state 0=折叠，1=展开）。 */
+    fun setMirrorFolded(context: Context, folded: Boolean) {
+        send(context, CODE_MIRROR_FOLD, if (folded) 0 else 1)
+        mirrorsFolded = folded
+    }
+
     /** 解锁油箱盖：车机上实测会下发 1224。 */
     fun unlockFuelCap(context: Context) = send(context, CODE_FUEL_CAP, 1)
 
-    private fun send(context: Context, type: String, state: Int) {
+    // ---- 灯光 / 场景（CarDesk 2.0.73 车控快捷键迁移） ----
+    // 近光、示廓、关灯、能源模式、后视镜、油箱盖已在车机实测；其余沿用原厂语音同款指令码，
+    // 与原车车控 App 走同一广播通道。
+
+    private const val CODE_AUTO_LIGHT = "CARLIGHT_AURO"
+    private const val CODE_HIGH_BEAM = "CARLIGHT_HIGHTCTRL"
+    private const val CODE_FRONT_FOG = "CARLIGHT_FRONTFOGCTL"
+    private const val CODE_REAR_FOG = "CARLIGHT_REARFOGCTL"
+
+    fun autoLight(context: Context) = send(context, CODE_AUTO_LIGHT, 2)
+    fun highBeam(context: Context, on: Boolean) = send(context, CODE_HIGH_BEAM, if (on) 1 else 0)
+    fun frontFog(context: Context, on: Boolean) = send(context, CODE_FRONT_FOG, if (on) 1 else 0)
+    fun rearFog(context: Context, on: Boolean) = send(context, CODE_REAR_FOG, if (on) 1 else 0)
+
+    /** 场景模式：REST_MODE / CAMPING_MODE / GUARD_MODE / SENTINEL_MODE / POWER_SAVE_MODE / EXPERIENCE_MODE。 */
+    fun scene(context: Context, type: String, on: Boolean) = send(context, type, if (on) 1 else 0)
+
+    // ---- 语义注入（空调 / 座椅 / 车窗 / 儿童锁 / 氛围灯 / 行人警示 / 后视镜加热） ----
+    // 与零跑原厂语音助手同一条通道：com.iflytek.autofly.handMessage，JSON 放在 value 里；
+    // 发完按语音助手同款做法连发 STOP_SPEECH，压住「好的」播报。
+
+    private const val ACTION_HAND = "com.iflytek.autofly.handMessage"
+    private const val ACTION_SPEECH_STOP = "com.leapmotor.message.speech"
+    private const val VOICE_PKG = "com.leapmotor.leapmotoriflyspeechservice"
+    private const val FOCUS_AIR = "airControl"
+    private const val FOCUS_CAR = "carControl"
+
+    private val main = Handler(Looper.getMainLooper())
+    private val stopBurst = Runnable {
+        val c = appCtx ?: return@Runnable
+        runCatching {
+            val intent = Intent(ACTION_SPEECH_STOP)
+            intent.setPackage(VOICE_PKG)
+            intent.putExtra("messageType", "STOP_SPEECH")
+            c.sendBroadcast(intent)
+        }
+    }
+
+    @Volatile
+    private var appCtx: Context? = null
+
+    private fun hand(context: Context, focus: String, semantic: JSONObject): Boolean {
+        val ctx = context.applicationContext
+        appCtx = ctx
+        return runCatching {
+            semantic.put(
+                "service",
+                when (focus) {
+                    FOCUS_CAR -> "CAR_CONTROL"
+                    else -> "AIR_CONTROL"
+                },
+            )
+            val root = JSONObject()
+                .put("semantic", semantic)
+                .put("focus", focus)
+                .put("messageType", "REQUEST")
+                .put("needResponse", "YES")
+                .put("operationApp", "speech")
+                .put("protocolId", 0)
+                .put("requestCode", (System.currentTimeMillis() % 100000).toString())
+                .put("statusCode", 0)
+                .put("version", "v1.0")
+            val intent = Intent(ACTION_HAND)
+            intent.putExtra("value", root.toString())
+            intent.addFlags(FLAG_INCLUDE_BACKGROUND)
+            intent.setPackage(VOICE_PKG)
+            ctx.sendBroadcast(intent)
+            // STOP_SPEECH：立即一次，并补发几次。
+            main.removeCallbacks(stopBurst)
+            stopBurst.run()
+            for (d in longArrayOf(60L, 120L, 200L, 300L, 400L)) main.postDelayed(stopBurst, d)
+            true
+        }.getOrDefault(false)
+    }
+
+    /** 空调总电源。 */
+    fun acPower(context: Context, on: Boolean): Boolean = hand(
+        context, FOCUS_AIR,
+        JSONObject().put("operation", if (on) "OPEN" else "CLOSE").put("name", "空调"),
+    )
+
+    /** 最大制冷（原厂语音语义：空调 最大制冷 SET）。 */
+    fun acMax(context: Context): Boolean = hand(
+        context, FOCUS_AIR,
+        JSONObject().put("operation", "SET").put("name", "最大制冷").put("mode", "最大制冷"),
+    )
+
+    /** 空调风量加/减一档：先读 Settings.Global 里的当前风量再设置。 */
+    fun stepFan(context: Context, delta: Int): Boolean {
+        val cur = runCatching {
+            Settings.Global.getInt(context.contentResolver, "strCarAirWind", -1)
+        }.getOrDefault(-1)
+        val next = when {
+            cur < 0 -> if (delta > 0) 2 else 1
+            delta > 0 -> (cur + 1).coerceAtMost(7)
+            else -> (cur - 1).coerceAtLeast(1)
+        }
+        return hand(
+            context, FOCUS_AIR,
+            JSONObject().put("operation", "SET").put("name", "空调").put("mode", "风量").put("fan_speed", next),
+        )
+    }
+
+    /** 内循环 / 外循环。 */
+    fun airCirculation(context: Context, inner: Boolean): Boolean = hand(
+        context, FOCUS_AIR,
+        JSONObject().put("name", if (inner) "内循环" else "外循环")
+            .put("mode", if (inner) "内循环" else "外循环").put("operation", "SET"),
+    )
+
+    /** 座椅加热 / 通风：level 0 关闭，1..3 档。 */
+    fun seat(context: Context, driver: Boolean, heat: Boolean, level: Int): Boolean {
+        val semantic = JSONObject()
+            .put("name", if (driver) "主驾座椅" else "副驾座椅")
+            .put("mode", if (heat) "座椅加热" else "座椅通风")
+        return if (level <= 0) {
+            hand(context, FOCUS_CAR, semantic.put("operation", "CLOSE"))
+        } else {
+            hand(context, FOCUS_CAR, semantic.put("operation", "SET").put("nameValue", level.coerceIn(1, 3).toString()))
+        }
+    }
+
+    fun childLock(context: Context, on: Boolean): Boolean = hand(
+        context, FOCUS_CAR, JSONObject().put("name", "儿童锁").put("operation", if (on) "OPEN" else "CLOSE"),
+    )
+
+    fun ambientLight(context: Context, on: Boolean): Boolean = hand(
+        context, FOCUS_CAR, JSONObject().put("name", "氛围灯").put("operation", if (on) "OPEN" else "CLOSE"),
+    )
+
+    fun pedestrianAlert(context: Context, on: Boolean): Boolean = hand(
+        context, FOCUS_CAR, JSONObject().put("name", "行人警示").put("operation", if (on) "OPEN" else "CLOSE"),
+    )
+
+    fun mirrorHeat(context: Context, on: Boolean): Boolean = hand(
+        context, FOCUS_CAR, JSONObject().put("name", "后视镜加热").put("operation", if (on) "OPEN" else "CLOSE"),
+    )
+
+    /** 所有车窗：0 全关，1..100 开到对应百分比（原厂语音「关闭所有车窗」/ 开窗到 N%）。 */
+    fun windows(context: Context, percent: Int): Boolean {
+        val value = percent.coerceIn(0, 100)
+        val semantic = JSONObject().put("name", "所有窗户").put("mode", "所有窗户")
+        return if (value <= 0) {
+            hand(context, FOCUS_CAR, semantic.put("operation", "CLOSE"))
+        } else {
+            semantic.put("operation", "SET").put("nameValue", "$value%")
+            hand(context, FOCUS_CAR, JSONObject().put("action", "OPEN").put("name", "所有窗户").put("operation", "SET").put("nameValue", "$value%"))
+        }
+    }
+
+    /** 回到原车桌面：原厂语音通道的「回桌面」。 */
+    fun backHome(context: Context): Boolean = runCatching {
+        val intent = Intent("com.leapmotor.speech.backtohome")
+        intent.addFlags(FLAG_INCLUDE_BACKGROUND)
+        intent.setPackage("com.leapmotor.leapmotoriflyspeechservice")
+        context.sendBroadcast(intent)
+        true
+    }.getOrDefault(false)
+
+    private fun send(context: Context, type: String, state: Int): Boolean {
         val intent = Intent(ACTION).putExtra("type", type).putExtra("state", state)
         intent.addFlags(Intent.FLAG_RECEIVER_FOREGROUND or FLAG_INCLUDE_BACKGROUND)
-        runCatching { context.sendBroadcast(intent) }
+        return runCatching { context.sendBroadcast(intent); true }.getOrDefault(false)
     }
 }

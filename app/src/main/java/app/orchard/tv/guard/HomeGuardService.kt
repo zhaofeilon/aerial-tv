@@ -2965,6 +2965,20 @@ class HomeGuardService : AccessibilityService() {
             return true
         }
 
+        /** Dock 栏的「返回」键：通过无障碍服务发全局返回；守护未运行时返回 false。 */
+        fun back(): Boolean {
+            val s = instance ?: return false
+            s.handler.post { s.performGlobalAction(GLOBAL_ACTION_BACK) }
+            return true
+        }
+
+        /** Dock 栏的「最近任务」键：通过无障碍服务发全局最近任务；守护未运行时返回 false。 */
+        fun recents(): Boolean {
+            val s = instance ?: return false
+            s.handler.post { s.performGlobalAction(GLOBAL_ACTION_RECENTS) }
+            return true
+        }
+
         /**
          * Whether [sleep] can put the TV to sleep: the guard is running, on Android 9+, where
          * GLOBAL_ACTION_LOCK_SCREEN exists. No other way is open to an app: the power key cannot be

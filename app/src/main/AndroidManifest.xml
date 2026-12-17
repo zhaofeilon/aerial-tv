@@ -213,5 +213,9 @@
                 android:name="android.accessibilityservice"
                 android:resource="@xml/home_guard" />
         </service>
+        <!-- CarDesk 迁移的自动任务：开机/进桌面延迟任务的闹钟接收器（仅应用内）。 -->
+        <receiver
+            android:name=".cardesk.TaskAlarmReceiver"
+            android:exported="false" />
     </application>
 </manifest>
