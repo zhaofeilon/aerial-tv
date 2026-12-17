@@ -8,6 +8,7 @@ import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.util.Log
 import app.orchard.tv.R
+import app.orchard.tv.cardesk.CarShortcuts
 import app.orchard.tv.guard.HomeGuardService
 import app.orchard.tv.system.CoocaaHome
 import app.orchard.tv.system.TvSource
@@ -350,24 +351,15 @@ object AppCatalog {
     }
 
     /**
-     * The car's own switches as tiles on Home (a head unit): 近光灯、示廓灯、关灯、油箱盖、后视镜。 Each is a
-     * broadcast to the car-control app ([app.orchard.tv.system.CarControl]), so nothing is started;
-     * the tile is the switch, the way the head unit's own panel draws it. Off from Personalize.
+     * 桌面车控快捷块：内容以 CarDesk 车控快捷键为准，具体显示哪几块由「车机扩展 → 车控快捷键 →
+     * 设置桌面显示」勾选（AerialSettings.carDeskTiles）。每块是一个车控广播/语义动作，
+     * 不启动应用；底板样式跟随 Personalize 的车控样式。
      */
     private data class Quad(val top: Int, val bottom: Int, val glyph: Color, val shadow: Boolean)
 
     private fun carEntries(context: Context): List<AppEntry> {
         if (!AerialSettings.carTilesOn) return emptyList()
-        data class Action(val key: String, val action: String, val label: Int, val glyph: Glyph)
-        val actions = listOf(
-            Action("car:beam", "beam", R.string.car_beam, Glyph.Sun),
-            Action("car:position", "position", R.string.car_position, Glyph.Antenna),
-            Action("car:lights_off", "lights_off", R.string.car_lights_off, Glyph.Power),
-            Action("car:fuel_cap", "fuel_cap", R.string.car_fuel_cap, Glyph.Bag),
-            Action("car:mirrors", "mirrors", R.string.car_mirrors, Glyph.Refresh),
-            // 三种能源模式合成一块，点一下切一种（纯电优先 → 燃油优先 → 极限纯电）。
-            Action("car:energy", "energy", R.string.car_energy, Glyph.Bolt),
-        )
+        val actions = AerialSettings.carDeskTiles.mapNotNull { CarShortcuts.byId(it) }
         // 三种底板（Personalize 可选）：浅色跟车机自带面板一致；深色是白字压在深灰板上；
         // 透明则整块底板为空，只剩字形加投影，直接漂在壁纸上。
         val (plateTop, plateBottom, glyphColor, glyphShadow) = when (AerialSettings.carTileStyle) {
@@ -376,16 +368,15 @@ object AppCatalog {
             CarTileStyle.Dark -> Quad(0xFF3A3A3C.toInt(), 0xFF242426.toInt(), Color.White, false)
         }
         return actions.map { a ->
-            val label = context.getString(a.label)
             AppEntry(
-                packageName = a.key,
-                label = label,
+                packageName = CarShortcuts.keyFor(a.id),
+                label = a.label,
                 // Never started: [carAction] is what the tile does.
                 component = ComponentName(context.packageName, "app.orchard.tv.apps.CarAction"),
                 leanback = false,
                 removable = false,
-                art = TileArtFactory.forAction(plateTop, plateBottom, a.glyph, label, glyphColor, glyphShadow),
-                carAction = a.action,
+                art = TileArtFactory.forAction(plateTop, plateBottom, a.glyph, a.label, glyphColor, glyphShadow),
+                carAction = a.id,
             )
         }
     }

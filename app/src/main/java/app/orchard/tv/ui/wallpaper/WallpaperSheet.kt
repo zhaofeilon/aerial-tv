@@ -143,6 +143,8 @@ fun WallpaperSheet(
     homeStatus: HomeStatus,
     /** Control Center's update page, for a new version. */
     onUpdate: () -> Unit,
+    /** 车机扩展（自动任务 / 车控快捷键 / Dock 与导航栏），打开 CarToolsOverlay。 */
+    onCarTools: (app.orchard.tv.cardesk.CarToolsPage) -> Unit = {},
     /** The sheet is all the way in (true) or not: Home need not draw under it then ([SheetCovers]). */
     onSettled: (Boolean) -> Unit = {},
     /** Draw the closed sheet once, nearly clear, so that its first opening is not its first draw (HomeScreen). */
@@ -339,6 +341,19 @@ fun WallpaperSheet(
                             onHiddenApps,
                             focusRequester = hiddenAppsFocus,
                         )
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
+                SectionTitle(R.string.st_cardesk_section)
+                Group { note ->
+                    SettingRow(R.string.st_cardesk_tasks, stringResource(R.string.st_cardesk_tasks_hint), note, first = true) {
+                        ActionChip("进入", Glyph.ChevronRight, onClick = { onCarTools(app.orchard.tv.cardesk.CarToolsPage.Tasks) })
+                    }
+                    SettingRow(R.string.st_cardesk_controls, stringResource(R.string.st_cardesk_controls_hint), note) {
+                        ActionChip("进入", Glyph.ChevronRight, onClick = { onCarTools(app.orchard.tv.cardesk.CarToolsPage.Controls) })
+                    }
+                    SettingRow(R.string.st_cardesk_immersive, stringResource(R.string.st_cardesk_immersive_hint), note) {
+                        ActionChip("进入", Glyph.ChevronRight, onClick = { onCarTools(app.orchard.tv.cardesk.CarToolsPage.Immersive) })
                     }
                 }
                 Spacer(Modifier.height(10.dp))

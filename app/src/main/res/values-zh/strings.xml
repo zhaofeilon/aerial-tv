@@ -406,4 +406,11 @@
     <string name="car_status_attention">有提示</string>
     <string name="car_status_service">保养 %1$s（%2$s km 到期）</string>
     <string name="car_status_service_date">保养 %1$s</string>
+    <string name="st_cardesk_section">车机扩展</string>
+    <string name="st_cardesk_tasks">自动任务</string>
+    <string name="st_cardesk_tasks_hint">满足条件自动执行：开机或进桌面后、每天定时、时间段、昼夜、电量、上锁、空调、儿童锁，可打开应用或执行车控。</string>
+    <string name="st_cardesk_controls">车控快捷键</string>
+    <string name="st_cardesk_controls_hint">从 CarDesk 迁移的完整车控面板：空调、座椅、灯光、能源模式、场景模式和车窗等，点一下执行，并可勾选显示在桌面。</string>
+    <string name="st_cardesk_immersive">沉浸设置</string>
+    <string name="st_cardesk_immersive_hint">默认、隐藏状态栏、隐藏导航栏、全屏；长按桌面应用可在应用菜单里单独设置沉浸模式。</string>
 </resources>

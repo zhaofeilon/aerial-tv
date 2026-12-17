@@ -80,6 +80,9 @@ import app.orchard.tv.apps.SOURCE_KEY_PREFIX
 import app.orchard.tv.wallpaper.PhoneServer
 import app.orchard.tv.wallpaper.Wallpapers
 import app.orchard.tv.system.BootOpen
+import app.orchard.tv.cardesk.CarShortcuts
+import app.orchard.tv.cardesk.TaskCenter
+import app.orchard.tv.cardesk.SystemBarsPolicy
 import app.orchard.tv.system.CecSwitch
 import app.orchard.tv.system.CarControl
 import app.orchard.tv.system.DiagLog
@@ -290,6 +293,8 @@ class MainActivity : ComponentActivity() {
         SourceLooks.init(this)
         AppNames.init(this)
         AerialSettings.init(this)
+        SystemBarsPolicy.reapply(this)
+        TaskCenter.init(this)
         BluetoothLinkGuard.sync(this)
         NavVolumeGuard.sync(this)
         Restricted.init(this)
@@ -362,6 +367,15 @@ class MainActivity : ComponentActivity() {
                     }
                 } finally {
                     WhaleyCecSwitch.stop()
+                }
+            }
+        }
+        // 自动任务（CarDesk 迁移）：Aerial 在前台期间每 10 秒检查一次定时/电量/上锁等条件任务。
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                while (true) {
+                    runCatching { TaskCenter.tick(this@MainActivity) }
+                    delay(10_000)
                 }
             }
         }
@@ -1088,6 +1102,7 @@ class MainActivity : ComponentActivity() {
         restartIdleTimer()
         GuardSetup.setHomeInFront(this, true)
         HomeGuardService.onAerialResumed(this)
+        TaskCenter.onHomeShown(this)
         Updates.onHomeResumed()
         vm.refreshSystem()
         if (!resumedInProcess) {
@@ -1237,48 +1252,20 @@ class MainActivity : ComponentActivity() {
             .any { it.activityInfo.packageName == pkg }
     }.getOrDefault(false)
 
-    /** Does what a car-switch tile says: the light, the fuel cap or the mirrors, through CarControl. */
+    /** 桌面车控快捷块：直接调用 CarDesk 快捷键表（与「车控快捷键」页同一套动作）。 */
     private fun runCarAction(action: String) {
-        when (action) {
-            // 每个车控块点完都在屏幕上方飘一句，跟能源模式那块一样有反馈。
-            "beam" -> {
-                CarControl.lowBeam(this)
-                vm.notify(getString(R.string.car_beam_on), Glyph.Sun)
-            }
-            "position" -> {
-                CarControl.positionLight(this)
-                vm.notify(getString(R.string.car_position_on), Glyph.Antenna)
-            }
-            "lights_off" -> {
-                CarControl.lightsOff(this)
-                vm.notify(getString(R.string.car_lights_off_on), Glyph.Power)
-            }
-            "fuel_cap" -> {
-                CarControl.unlockFuelCap(this)
-                vm.notify(getString(R.string.car_fuel_cap_on), Glyph.Bag)
-            }
-            "mirrors" -> {
-                CarControl.toggleMirrors(this)
-                vm.notify(
-                    getString(if (CarControl.mirrorsFolded()) R.string.car_mirror_fold_on else R.string.car_mirror_unfold_on),
-                    Glyph.Refresh,
-                )
-            }
-            // 一块图标循环切三种能源模式，切完在屏幕上方说一声现在是哪种。
-            "energy" -> {
-                val mode = CarControl.cycleEnergyMode(this)
-                vm.notify(
-                    getString(
-                        when (mode) {
-                            CarControl.ENERGY_FUEL_FIRST -> R.string.car_energy_fuel_first
-                            CarControl.ENERGY_EV_MAX -> R.string.car_energy_ev_max
-                            else -> R.string.car_energy_ev_first
-                        },
-                    ),
-                    Glyph.Bolt,
-                )
-            }
+        val shortcut = CarShortcuts.byId(action)
+        if (shortcut == null) {
+            DiagLog.i("car tile: unknown $action")
+            return
         }
+        val ok = CarShortcuts.execute(this, action)
+        val label = if (shortcut.toggle) {
+            "${shortcut.label} ${if (CarShortcuts.isOn(this, action)) "已开" else "已关"}"
+        } else {
+            shortcut.label
+        }
+        vm.notify(if (ok) "已发送：$label" else "发送失败：$label", shortcut.glyph)
         DiagLog.i("car tile: $action")
     }
 

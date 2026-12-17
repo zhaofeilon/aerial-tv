@@ -407,4 +407,11 @@
     <string name="car_status_attention">Attention</string>
     <string name="car_status_service">Service %1$s (%2$s km)</string>
     <string name="car_status_service_date">Service %1$s</string>
+    <string name="st_cardesk_section">Car Tools</string>
+    <string name="st_cardesk_tasks">Automation tasks</string>
+    <string name="st_cardesk_tasks_hint">Run an app or car action when a condition matches: after boot or Home, at a time, by SOC, lock state, AC or child lock.</string>
+    <string name="st_cardesk_controls">Car control shortcuts</string>
+    <string name="st_cardesk_controls_hint">CarDesk-style panels for AC, seats, lights, energy mode, scenes and windows, one tap each.</string>
+    <string name="st_cardesk_immersive">Immersive mode</string>
+    <string name="st_cardesk_immersive_hint">Default, hide status bar, hide navigation bar or full screen; long-press an app to set immersive mode per app.</string>
 </resources>

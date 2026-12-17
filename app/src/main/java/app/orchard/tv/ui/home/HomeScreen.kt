@@ -85,6 +85,8 @@ import app.orchard.tv.apps.AppEntry
 import app.orchard.tv.ui.control.ControlCenter
 import app.orchard.tv.ui.wallpaper.SheetCovers
 import app.orchard.tv.ui.wallpaper.WallpaperSheet
+import app.orchard.tv.ui.cardesk.CarToolsOverlay
+import app.orchard.tv.cardesk.CarToolsPage
 import app.orchard.tv.wallpaper.AerialFormats
 import app.orchard.tv.wallpaper.ScreensaverMode
 import app.orchard.tv.wallpaper.Wallpapers
@@ -1318,6 +1320,16 @@ fun HomeScreen(
                 // Kids mode cannot be left without a PIN: it goes with it.
                 else vm.whenUnlocked { AerialSettings.choosePin(null); Restricted.chooseEnabled(false); vm.overlay = Overlay.Wallpaper() }
             },
+            onCarTools = { vm.overlay = Overlay.CarTools(it) },
+        )
+
+        // 车机扩展设置（自动任务 / 车控快捷键 / 沉浸设置）。
+        val carTools = overlay as? Overlay.CarTools
+        CarToolsOverlay(
+            visible = carTools != null,
+            page = carTools?.page ?: CarToolsPage.Tasks,
+            onPage = { vm.overlay = Overlay.CarTools(it) },
+            onDismiss = { vm.overlay = Overlay.Wallpaper() },
         )
 
         val pin = overlay as? Overlay.Pin

@@ -67,6 +67,8 @@ sealed interface Overlay {
     data class Folder(val id: String) : Overlay
     data object HiddenApps : Overlay
     data class Wallpaper(val focus: WallpaperFocus = WallpaperFocus.Default) : Overlay
+    /** CarDesk 迁移来的车机扩展设置：自动任务 / 车控快捷键 / Dock 与导航栏。 */
+    data class CarTools(val page: app.orchard.tv.cardesk.CarToolsPage = app.orchard.tv.cardesk.CarToolsPage.Tasks) : Overlay
     data class Pin(val mode: PinMode, val onDone: () -> Unit) : Overlay
     /** Setting up Kids and Elders mode (Restricted), from Personalize. */
     data object Kids : Overlay
@@ -244,6 +246,10 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         // 车控块换底板样式（透明/浅色/深色）也是重画一遍的事。
         viewModelScope.launch {
             snapshotFlow { AerialSettings.carTileStyle }.drop(1).collect { reload() }
+        }
+        // 车控快捷键页勾选「桌面显示」后立刻重排桌面车控块。
+        viewModelScope.launch {
+            snapshotFlow { AerialSettings.carDeskTiles }.drop(1).collect { reload() }
         }
         // 图标尺寸变了，瓷砖尺寸跟着变，预先画好的面也得按新尺寸再来一遍。
         viewModelScope.launch {

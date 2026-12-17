@@ -4,6 +4,7 @@ import app.orchard.tv.system.BluetoothLinkGuard
 import app.orchard.tv.system.NavVolumeGuard
 
 import android.content.Context
+import app.orchard.tv.cardesk.CarShortcuts
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -231,6 +232,11 @@ object AerialSettings {
     /** 车控快捷块的底板样式；[carTilesOn] 关掉时一起不显示。 */
     var carTileStyle by mutableStateOf(CarTileStyle.Light); private set
 
+    // ---- 桌面显示的车控快捷块（以 CarDesk 车控快捷键为准） ----
+
+    /** 勾选要显示在桌面的车控快捷键 id，顺序按 CarDesk 快捷键列表；默认保留原来的六块。 */
+    var carDeskTiles by mutableStateOf(CarShortcuts.DEFAULT_DESKTOP); private set
+
     /** 桌面铺满整屏：图标从顶上往下排，整块屏幕都能放图标，不再只挤在最低一排。 */
     var fillHome by mutableStateOf(false); private set
 
@@ -374,6 +380,9 @@ object AerialSettings {
         iconPlate = PLATE_COLOR
         carTilesOn = prefs.getBoolean("car_tiles", true)
         carTileStyle = CarTileStyle.of(prefs.getString("car_tile_style", null))
+        carDeskTiles = prefs.getString("car_desk_tiles", null)?.split(',')?.map { it.trim() }?.filter {
+            it.isNotEmpty() && CarShortcuts.byId(it) != null
+        } ?: CarShortcuts.DEFAULT_DESKTOP
         fillHome = prefs.getBoolean("home_fill", false)
         vehicleGateway = prefs.getString("vehicle_gateway", null) ?: "192.168.1.1:30086"
         vehicleTireDids = didsOf(prefs.getString("vehicle_tire_dids", null))
@@ -518,6 +527,15 @@ object AerialSettings {
     fun chooseCarTileStyle(kind: CarTileStyle) {
         carTileStyle = kind
         app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putString("car_tile_style", kind.key) }
+    }
+
+    // ---- 桌面显示的车控快捷块 ----
+
+    /** 选中/取消某个车控快捷键在桌面显示；再点一次取消，保持 CarDesk 快捷键顺序。 */
+    fun toggleCarDeskTile(id: String) {
+        val next = if (id in carDeskTiles) carDeskTiles - id else carDeskTiles + id
+        carDeskTiles = next
+        app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putString("car_desk_tiles", next.joinToString(",")) }
     }
 
     fun chooseFillHome(on: Boolean) {
