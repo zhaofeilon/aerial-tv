@@ -22,7 +22,6 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -34,9 +33,11 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
@@ -46,10 +47,11 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.orchard.tv.cardesk.CarShortcut
@@ -65,19 +67,22 @@ import app.orchard.tv.ui.theme.Palette
 import app.orchard.tv.ui.theme.Type
 import kotlinx.coroutines.delay
 import java.util.Locale
-import kotlin.math.roundToInt
 
+private val TileH = 62.dp
+private val RowGap = 8.dp
+private val VGap = 6.dp
 private val GlassPanel = Color(0x14FFFFFF)
 private val PanelStroke = Color(0x24FFFFFF)
 private val SoftText = Color(0xB3FFFFFF)
 private val AccentBlue = Color(0xFF4FA3FF)
 
 /**
- * 主屏幕单指下滑打开的 CarDesk 风格控制中心：
- * - 左侧「车辆控制」只显示编辑里勾选的车控；「每行 − N +」可调每行数量（2–8 列）。
- * - 右侧 2×2 胎压卡片（左前/右前/左后/右后，来自车机 logcat TPMSBean）。
- * - 最右侧竖排按钮：编辑/完成、桌面设置、居中、返回。
- * - 按住顶部标题栏拖动可移动整个控制中心，位置会记住；整屏为深色半透明玻璃。
+ * 主屏幕单指下滑打开的全屏 CarDesk 风格控制中心：
+ * - 顶栏左上角一排：编辑/完成、桌面设置、返回；右侧跟「控制中心」标题。
+ * - 左侧「车辆控制」平铺全部快捷按钮（无分类）；只显示编辑里勾选的，可调每行数量 2–8 列。
+ * - 编辑模式下：点卡片勾选/取消，拖动已选卡片调整顺序（自定义位置）。
+ * - 右侧「胎压」：2×2 显示左前/右前/左后/右后胎压与温度。
+ * - 整屏为深色半透明玻璃，半透明背景 + 满屏布局。
  */
 @Composable
 fun CarCenter(
@@ -91,16 +96,17 @@ fun CarCenter(
     var tick by remember { mutableIntStateOf(0) }
     val firstFocus = remember { FocusRequester() }
     val scroll = rememberScrollState()
-    var posX by remember { mutableStateOf(AerialSettings.carCenterPosX) }
-    var posY by remember { mutableStateOf(AerialSettings.carCenterPosY) }
+    var draggingId by remember { mutableStateOf<String?>(null) }
+    var dragTarget by remember { mutableStateOf<Int?>(null) }
+    var gridCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
 
     LaunchedEffect(visible) {
         if (!visible) {
             editing = false
+            draggingId = null
+            dragTarget = null
             return@LaunchedEffect
         }
-        posX = AerialSettings.carCenterPosX
-        posY = AerialSettings.carCenterPosY
         withFrameNanos { }
         runCatching { firstFocus.requestFocus() }
         // 定时刷新 WiFi / 蓝牙 / 热点等系统开关状态（热点异步生效）。
@@ -118,265 +124,251 @@ fun CarCenter(
             slideOutVertically(tween(180, easing = Motion.EaseOut)) { -it / 5 },
         modifier = Modifier.fillMaxSize(),
     ) {
-        BoxWithConstraints(
+        Box(
             Modifier
                 .fillMaxSize()
                 .consumeTaps()
                 .background(
                     Brush.verticalGradient(
-                        listOf(Color(0x8A101722), Color(0x99070A0F)),
+                        listOf(Color(0xBA141A24), Color(0xD6090C12)),
                     ),
-                ),
+                )
+                .padding(horizontal = 24.dp, vertical = 14.dp),
         ) {
-            val density = LocalDensity.current
-            // 浮动面板：留出可拖动空间，位置按屏幕可用余量归一化保存（0.5 = 居中）。
-            val panelW = maxWidth * 0.88f
-            val panelH = maxHeight * 0.82f
-            val slackPx = with(density) { (maxWidth - panelW).toPx() }.coerceAtLeast(1f)
-            val slackYPx = with(density) { (maxHeight - panelH).toPx() }.coerceAtLeast(1f)
-
-            Box(
-                Modifier
-                    .align(Alignment.Center)
-                    .offset {
-                        IntOffset(
-                            ((posX - 0.5f) * slackPx).roundToInt(),
-                            ((posY - 0.5f) * slackYPx).roundToInt(),
-                        )
-                    }
-                    .width(panelW)
-                    .height(panelH)
-                    .clip(RoundedCornerShape(26.dp))
-                    .background(
-                        Brush.verticalGradient(
-                            listOf(Color(0xBA141A24), Color(0xD6090C12)),
-                        ),
+            Column(Modifier.fillMaxSize()) {
+                // 左上角一排：编辑/完成、桌面设置、返回，然后「控制中心」标题。
+                Row(
+                    Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    CenterPill(
+                        text = if (editing) "完成" else "编辑",
+                        glyph = if (editing) Glyph.Check else Glyph.Pencil,
+                        active = editing,
+                        requester = firstFocus,
+                        onClick = {
+                            editing = !editing
+                            draggingId = null
+                            dragTarget = null
+                            if (!editing) tick++
+                        },
                     )
-                    .border(1.dp, Color(0x2EFFFFFF), RoundedCornerShape(26.dp))
-                    .padding(horizontal = 18.dp, vertical = 14.dp),
-            ) {
-                Column(Modifier.fillMaxSize()) {
-                    // 顶栏：按住空白处拖动整个控制中心。
-                    Row(
+                    CenterPill(
+                        text = "桌面设置",
+                        glyph = Glyph.Gear,
+                        onClick = onSettings,
+                    )
+                    CenterPill(
+                        text = "返回",
+                        glyph = Glyph.ChevronLeft,
+                        onClick = onDismiss,
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Box(
                         Modifier
-                            .fillMaxWidth()
-                            .pointerInput(slackPx, slackYPx) {
-                                detectDragGestures(
-                                    onDragEnd = { AerialSettings.chooseCarCenterPos(posX, posY) },
-                                    onDragCancel = { AerialSettings.chooseCarCenterPos(posX, posY) },
-                                ) { change, drag ->
-                                    change.consume()
-                                    posX = (posX + drag.x / slackPx).coerceIn(0f, 1f)
-                                    posY = (posY + drag.y / slackYPx).coerceIn(0f, 1f)
-                                }
-                            }
-                            .padding(vertical = 3.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        Box(
-                            Modifier
-                                .size(10.dp)
-                                .clip(CircleShape)
-                                .background(AccentBlue),
-                        )
-                        BasicText("控制中心", style = Type.LargeTitle)
-                        Spacer(Modifier.width(4.dp))
-                        BasicText("按住顶栏拖动位置", style = Type.Caption.copy(color = SoftText))
-                    }
-                    Spacer(Modifier.height(10.dp))
+                            .size(10.dp)
+                            .clip(CircleShape)
+                            .background(AccentBlue),
+                    )
+                    BasicText("控制中心", style = Type.LargeTitle)
+                    Spacer(Modifier.weight(1f))
+                    BasicText(
+                        if (editing) "点选显示项，拖动已选卡片调整位置" else "下滑打开 · 右下胎压实时显示",
+                        style = Type.Caption.copy(color = SoftText),
+                    )
+                }
+                Spacer(Modifier.height(10.dp))
 
-                    Row(
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .weight(1f),
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                ) {
+                    // 左：车辆控制（扁平网格，无分类）
+                    Column(
                         Modifier
-                            .fillMaxWidth()
-                            .weight(1f),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .clip(RoundedCornerShape(20.dp))
+                            .background(GlassPanel)
+                            .border(1.dp, PanelStroke, RoundedCornerShape(20.dp))
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
                     ) {
-                        // 左：车辆控制
-                        Column(
-                            Modifier
-                                .weight(1f)
-                                .fillMaxHeight()
-                                .clip(RoundedCornerShape(20.dp))
-                                .background(GlassPanel)
-                                .border(1.dp, PanelStroke, RoundedCornerShape(20.dp))
-                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                        val columns = AerialSettings.carCenterColumns
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
-                            val columns = AerialSettings.carCenterColumns
+                            BasicText("车辆控制", style = Type.Title)
+                            BasicText(
+                                "${AerialSettings.carCenterControls.size} 项",
+                                style = Type.Caption.copy(color = SoftText),
+                            )
+                            Spacer(Modifier.weight(1f))
+                            BasicText("每行", style = Type.Caption.copy(color = SoftText))
+                            CenterMiniPill("−") {
+                                AerialSettings.chooseCarCenterColumns(columns - 1)
+                                tick++
+                            }
+                            BasicText(
+                                "$columns",
+                                style = Type.Body.copy(color = Color.White),
+                            )
+                            CenterMiniPill("+") {
+                                AerialSettings.chooseCarCenterColumns(columns + 1)
+                                tick++
+                            }
+                        }
+                        if (editing) {
                             Row(
-                                Modifier.fillMaxWidth(),
+                                Modifier
+                                    .fillMaxWidth()
+                                    .padding(top = 4.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                             ) {
-                                BasicText("车辆控制", style = Type.Title)
                                 BasicText(
-                                    "${AerialSettings.carCenterControls.size} 项",
+                                    "点按卡片勾选/取消，勾选的才显示；拖动已选卡片可调整位置。",
+                                    Modifier.weight(1f),
                                     style = Type.Caption.copy(color = SoftText),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
                                 )
-                                Spacer(Modifier.weight(1f))
-                                BasicText("每行", style = Type.Caption.copy(color = SoftText))
-                                CenterMiniPill("−") {
-                                    AerialSettings.chooseCarCenterColumns(columns - 1)
+                                CenterMiniPill("全选") {
+                                    AerialSettings.updateCarCenterControls(CarShortcuts.ALL.map { it.id })
                                     tick++
                                 }
-                                BasicText(
-                                    "$columns",
-                                    style = Type.Body.copy(color = Color.White),
-                                )
-                                CenterMiniPill("+") {
-                                    AerialSettings.chooseCarCenterColumns(columns + 1)
+                                CenterMiniPill("清空") {
+                                    AerialSettings.updateCarCenterControls(emptyList())
                                     tick++
                                 }
                             }
-                            if (editing) {
-                                Row(
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .padding(top = 4.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                ) {
-                                    BasicText(
-                                        "点按卡片勾选，勾选的才显示",
-                                        Modifier.weight(1f),
-                                        style = Type.Caption.copy(color = SoftText),
-                                    )
-                                    CenterMiniPill("全选") {
-                                        AerialSettings.updateCarCenterControls(CarShortcuts.ALL.map { it.id })
-                                        tick++
-                                    }
-                                    CenterMiniPill("清空") {
-                                        AerialSettings.updateCarCenterControls(emptyList())
-                                        tick++
-                                    }
-                                }
-                            }
-                            Spacer(Modifier.height(6.dp))
+                        }
+                        Spacer(Modifier.height(6.dp))
 
-                            // 读一下 tick，点击车控/编辑后触发重组刷新高亮。
-                            val refresh = tick
-                            val shownIds = AerialSettings.carCenterControls
-                            val cols = AerialSettings.carCenterColumns
-                            val groups = if (editing) {
-                                CarShortcuts.GROUPS
-                            } else {
-                                CarShortcuts.GROUPS.map { (g, items) -> g to items.filter { it.id in shownIds } }
-                                    .filter { it.second.isNotEmpty() }
-                            }
-                            BoxWithConstraints(
+                        // 读一下 tick，点击车控/编辑后触发重组刷新高亮。
+                        val refresh = tick
+                        val shownIds = AerialSettings.carCenterControls
+                        val cols = AerialSettings.carCenterColumns
+                        // 扁平顺序：已选按自定义顺序在前，未选（仅编辑时）按默认顺序排在后面。
+                        val selected = shownIds.mapNotNull { CarShortcuts.byId(it) }
+                        val unselected = if (editing) {
+                            CarShortcuts.ALL.filter { it.id !in shownIds }
+                        } else emptyList()
+                        val itemsFlat = selected + unselected
+
+                        BoxWithConstraints(
+                            Modifier
+                                .weight(1f)
+                                .fillMaxWidth(),
+                        ) {
+                            val density = LocalDensity.current
+                            val tileW = ((maxWidth - RowGap * (cols - 1)) / cols).coerceAtLeast(56.dp)
+                            val compact = cols >= 5
+                            val pitchX = with(density) { (tileW + RowGap).toPx() }.coerceAtLeast(1f)
+                            val pitchY = with(density) { (TileH + VGap).toPx() }.coerceAtLeast(1f)
+                            Column(
                                 Modifier
-                                    .weight(1f)
-                                    .fillMaxWidth(),
+                                    .fillMaxSize()
+                                    .onGloballyPositioned { gridCoords = it }
+                                    .verticalScroll(scroll),
+                                verticalArrangement = Arrangement.spacedBy(VGap),
                             ) {
-                                val gap = 8.dp
-                                val tileW = ((maxWidth - gap * (cols - 1)) / cols).coerceAtLeast(56.dp)
-                                val compact = cols >= 5
-                                Column(
-                                    Modifier
-                                        .fillMaxSize()
-                                        .verticalScroll(scroll),
-                                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                                ) {
-                                    if (groups.isEmpty()) {
-                                        BasicText(
-                                            "还没有勾选任何车控。点右侧「编辑」勾选要显示的控制。",
-                                            Modifier.padding(top = 16.dp),
-                                            style = Type.Body.copy(color = SoftText),
-                                        )
-                                    }
-                                    for ((group, items) in groups) {
-                                        BasicText(
-                                            group,
-                                            Modifier.padding(top = 4.dp, bottom = 1.dp),
-                                            style = Type.Caption.copy(color = SoftText, letterSpacing = 1.sp),
-                                        )
-                                        for (row in items.chunked(cols)) {
-                                            Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
-                                                for (s in row) {
-                                                    val on = s.toggle && CarShortcuts.isOn(context, s.id)
-                                                    val picked = s.id in shownIds
-                                                    CenterTile(
-                                                        shortcut = s,
-                                                        on = on,
-                                                        editing = editing,
-                                                        picked = picked,
-                                                        compact = compact,
-                                                        modifier = Modifier.width(tileW).height(62.dp),
-                                                        onClick = {
-                                                            if (editing) {
-                                                                AerialSettings.toggleCarCenterControl(s.id)
-                                                                tick++
-                                                            } else {
-                                                                val ok = CarShortcuts.execute(context, s.id)
-                                                                tick++
-                                                                val nowOn = s.toggle && CarShortcuts.isOn(context, s.id)
-                                                                val label = if (s.toggle) "${s.label} ${if (nowOn) "已开" else "已关"}" else s.label
-                                                                runCatching {
-                                                                    Toast.makeText(
-                                                                        context,
-                                                                        if (ok) "已发送：$label" else "发送失败：$label",
-                                                                        Toast.LENGTH_SHORT,
-                                                                    ).show()
-                                                                }
+                                if (itemsFlat.isEmpty()) {
+                                    BasicText(
+                                        "还没有勾选任何车控。点左上角「编辑」勾选要显示的控制。",
+                                        Modifier.padding(top = 16.dp),
+                                        style = Type.Body.copy(color = SoftText),
+                                    )
+                                }
+                                itemsFlat.chunked(cols).forEachIndexed { rowIdx, row ->
+                                    Row(horizontalArrangement = Arrangement.spacedBy(RowGap)) {
+                                        row.forEachIndexed { colIdx, s ->
+                                            val flatIdx = rowIdx * cols + colIdx
+                                            val on = s.toggle && CarShortcuts.isOn(context, s.id)
+                                            val picked = s.id in shownIds
+                                            key(s.id) {
+                                                CenterTile(
+                                                    shortcut = s,
+                                                    on = on,
+                                                    editing = editing,
+                                                    picked = picked,
+                                                    compact = compact,
+                                                    dragging = draggingId == s.id,
+                                                    dropTarget = draggingId != null && picked && dragTarget == flatIdx,
+                                                    modifier = Modifier.width(tileW).height(TileH),
+                                                    gridCoords = gridCoords,
+                                                    onDragStart = {
+                                                        if (editing && picked) {
+                                                            draggingId = s.id
+                                                            dragTarget = AerialSettings.carCenterControls.indexOf(s.id).takeIf { it >= 0 }
+                                                        }
+                                                    },
+                                                    onDrag = { local ->
+                                                        if (draggingId == s.id) {
+                                                            val count = AerialSettings.carCenterControls.size
+                                                            if (count > 0) {
+                                                                val col = (local.x / pitchX).toInt().coerceIn(0, cols - 1)
+                                                                val r = (local.y / pitchY).toInt().coerceAtLeast(0)
+                                                                dragTarget = (r * cols + col).coerceIn(0, count - 1)
                                                             }
-                                                        },
-                                                    )
-                                                }
+                                                        }
+                                                    },
+                                                    onDragEnd = {
+                                                        val id = draggingId
+                                                        val target = dragTarget
+                                                        if (id != null && target != null) {
+                                                            val current = AerialSettings.carCenterControls
+                                                            val from = current.indexOf(id)
+                                                            if (from >= 0 && current.isNotEmpty()) {
+                                                                val next = current.toMutableList()
+                                                                val moved = next.removeAt(from)
+                                                                next.add(target.coerceIn(0, next.size), moved)
+                                                                AerialSettings.updateCarCenterControls(next)
+                                                            }
+                                                        }
+                                                        draggingId = null
+                                                        dragTarget = null
+                                                        tick++
+                                                    },
+                                                    onClick = {
+                                                        if (editing) {
+                                                            AerialSettings.toggleCarCenterControl(s.id)
+                                                            tick++
+                                                        } else {
+                                                            val ok = CarShortcuts.execute(context, s.id)
+                                                            tick++
+                                                            val nowOn = s.toggle && CarShortcuts.isOn(context, s.id)
+                                                            val label = if (s.toggle) "${s.label} ${if (nowOn) "已开" else "已关"}" else s.label
+                                                            runCatching {
+                                                                Toast.makeText(
+                                                                    context,
+                                                                    if (ok) "已发送：$label" else "发送失败：$label",
+                                                                    Toast.LENGTH_SHORT,
+                                                                ).show()
+                                                            }
+                                                        }
+                                                    },
+                                                )
                                             }
                                         }
                                     }
-                                    if (refresh < 0) Spacer(Modifier.height(1.dp))
-                                    Spacer(Modifier.height(6.dp))
                                 }
+                                if (refresh < 0) Spacer(Modifier.height(1.dp))
+                                Spacer(Modifier.height(6.dp))
                             }
                         }
-
-                        // 右：胎压
-                        TirePanel(
-                            Modifier
-                                .width(230.dp)
-                                .fillMaxHeight(),
-                        )
-
-                        // 最右侧：编辑 / 设置 / 居中 / 返回
-                        Column(
-                            Modifier
-                                .width(58.dp)
-                                .fillMaxHeight(),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                        ) {
-                            RailButton(
-                                text = if (editing) "完成" else "编辑",
-                                glyph = if (editing) Glyph.Check else Glyph.Pencil,
-                                active = editing,
-                                requester = firstFocus,
-                                onClick = {
-                                    editing = !editing
-                                    if (!editing) tick++
-                                },
-                            )
-                            RailButton(
-                                text = "设置",
-                                glyph = Glyph.Gear,
-                                onClick = onSettings,
-                            )
-                            RailButton(
-                                text = "居中",
-                                glyph = Glyph.Move,
-                                onClick = {
-                                    posX = 0.5f
-                                    posY = 0.5f
-                                    AerialSettings.chooseCarCenterPos(0.5f, 0.5f)
-                                },
-                            )
-                            RailButton(
-                                text = "返回",
-                                glyph = Glyph.ChevronLeft,
-                                onClick = onDismiss,
-                            )
-                        }
                     }
+
+                    // 右：胎压
+                    TirePanel(
+                        Modifier
+                            .width(274.dp)
+                            .fillMaxHeight(),
+                    )
                 }
             }
         }
@@ -384,9 +376,9 @@ fun CarCenter(
 }
 
 @Composable
-private fun RailButton(
+private fun CenterPill(
     text: String,
-    glyph: Glyph,
+    glyph: Glyph? = null,
     active: Boolean = false,
     requester: FocusRequester? = null,
     onClick: () -> Unit,
@@ -397,7 +389,7 @@ private fun RailButton(
         focusedScale = 1.05f,
         label = text,
     ) { state ->
-        val shape = RoundedCornerShape(16.dp)
+        val shape = RoundedCornerShape(13.dp)
         val bg = when {
             state.focused -> Color(0x3DFFFFFF)
             active -> Color(0x554FA3FF)
@@ -406,21 +398,19 @@ private fun RailButton(
         val stroke = when {
             state.focused -> Color(0xB3FFFFFF)
             active -> AccentBlue
-            else -> Color(0x24FFFFFF)
+            else -> Color(0x26FFFFFF)
         }
-        Column(
+        Row(
             Modifier
-                .width(58.dp)
-                .height(60.dp)
                 .clip(shape)
                 .background(bg)
-                .border(1.dp, stroke, shape),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center,
+                .border(1.dp, stroke, shape)
+                .padding(horizontal = 12.dp, vertical = 7.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            GlyphIcon(glyph, Color.White, 20.dp)
-            Spacer(Modifier.height(4.dp))
-            BasicText(text, style = Type.Caption.copy(color = Color.White), maxLines = 1)
+            if (glyph != null) GlyphIcon(glyph, Color.White, 15.dp)
+            BasicText(text, style = Type.Body.copy(color = Color.White))
         }
     }
 }
@@ -449,23 +439,58 @@ private fun CenterTile(
     editing: Boolean,
     picked: Boolean,
     compact: Boolean,
+    dragging: Boolean,
+    dropTarget: Boolean,
+    gridCoords: LayoutCoordinates?,
+    onDragStart: () -> Unit,
+    onDrag: (androidx.compose.ui.geometry.Offset) -> Unit,
+    onDragEnd: () -> Unit,
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
+    val gridState = rememberUpdatedState(gridCoords)
+    val dragStartState = rememberUpdatedState(onDragStart)
+    val dragState = rememberUpdatedState(onDrag)
+    val dragEndState = rememberUpdatedState(onDragEnd)
+    var tileCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    val canDrag = editing && picked
+    val dragModifier = if (canDrag) {
+        Modifier
+            .onGloballyPositioned { tileCoords = it }
+            .pointerInput(shortcut.id, canDrag) {
+                detectDragGestures(
+                    onDragStart = { dragStartState.value() },
+                    onDragCancel = { dragEndState.value() },
+                    onDragEnd = { dragEndState.value() },
+                ) { change, _ ->
+                    change.consume()
+                    val c = tileCoords
+                    val g = gridState.value
+                    if (c != null && g != null) {
+                        val local = g.localPositionOf(c, change.position)
+                        dragState.value(local)
+                    }
+                }
+            }
+    } else Modifier
+
     Pressable(
         onClick = onClick,
-        modifier = modifier,
+        modifier = modifier.then(dragModifier),
         focusedScale = 1.045f,
         label = shortcut.label,
     ) { state ->
         val shape = RoundedCornerShape(14.dp)
         val active = if (editing) picked else on
         val bg = when {
+            dragging -> Color(0x66358BFF)
+            dropTarget -> Color(0x38FFFFFF)
             state.focused -> Color(0x38FFFFFF)
             active -> Color(0x4D2F7BFF)
             else -> Color(0x1AFFFFFF)
         }
         val stroke = when {
+            dragging || dropTarget -> Color.White
             state.focused -> Color(0xCCFFFFFF)
             active -> AccentBlue
             else -> Color(0x20FFFFFF)
@@ -512,7 +537,7 @@ private fun TirePanel(modifier: Modifier = Modifier) {
             .clip(RoundedCornerShape(20.dp))
             .background(GlassPanel)
             .border(1.dp, PanelStroke, RoundedCornerShape(20.dp))
-            .padding(horizontal = 12.dp, vertical = 10.dp),
+            .padding(horizontal = 14.dp, vertical = 12.dp),
     ) {
         Row(
             Modifier.fillMaxWidth(),
@@ -523,25 +548,25 @@ private fun TirePanel(modifier: Modifier = Modifier) {
             Spacer(Modifier.weight(1f))
             BasicText("实时", style = Type.Caption.copy(color = SoftText))
         }
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(12.dp))
 
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             TireCard("左前", 0, reading, Modifier.weight(1f))
             TireCard("右前", 1, reading, Modifier.weight(1f))
         }
         Box(
             Modifier
                 .fillMaxWidth()
-                .padding(vertical = 6.dp),
+                .padding(vertical = 8.dp),
             contentAlignment = Alignment.Center,
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                Box(Modifier.width(24.dp).height(1.dp).background(Color(0x26FFFFFF)))
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Box(Modifier.width(34.dp).height(1.dp).background(Color(0x26FFFFFF)))
                 BasicText("▲ 车头", style = Type.Caption.copy(color = SoftText))
-                Box(Modifier.width(24.dp).height(1.dp).background(Color(0x26FFFFFF)))
+                Box(Modifier.width(34.dp).height(1.dp).background(Color(0x26FFFFFF)))
             }
         }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             TireCard("左后", 2, reading, Modifier.weight(1f))
             TireCard("右后", 3, reading, Modifier.weight(1f))
         }
@@ -560,9 +585,9 @@ private fun TirePanel(modifier: Modifier = Modifier) {
             if (reading.isLow(3)) add("右后")
         }
         if (leakNames.isNotEmpty()) {
-            BasicText("漏气警告：${leakNames.joinToString("、")}", style = Type.Caption.copy(color = Palette.Red))
+            BasicText("漏气警告：${leakNames.joinToString("、")}", style = Type.Callout.copy(color = Palette.Red))
         } else if (lowNames.isNotEmpty()) {
-            BasicText("胎压偏低：${lowNames.joinToString("、")}", style = Type.Caption.copy(color = Palette.Orange))
+            BasicText("胎压偏低：${lowNames.joinToString("、")}", style = Type.Callout.copy(color = Palette.Orange))
         }
         if (!reading.hasData) {
             if (!TirePressure.canRead(context)) {
@@ -601,34 +626,33 @@ private fun TireCard(label: String, pos: Int, reading: TirePressure.Reading, mod
             .clip(shape)
             .background(if (leak || low) Color(0x26FF453A) else Color(0x12FFFFFF))
             .border(1.dp, if (leak || low) accent.copy(alpha = 0.75f) else Color(0x1FFFFFFF), shape)
-            .padding(horizontal = 8.dp, vertical = 8.dp),
+            .padding(horizontal = 10.dp, vertical = 9.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
             Box(
                 Modifier
-                    .size(12.dp)
-                    .border(2.5.dp, if (leak || low) accent else SoftText, CircleShape),
+                    .size(14.dp)
+                    .border(3.dp, if (leak || low) accent else SoftText, CircleShape),
             )
-            BasicText(label, style = Type.Caption.copy(color = SoftText), maxLines = 1)
+            BasicText(label, style = Type.Caption.copy(color = SoftText))
             Spacer(Modifier.weight(1f))
             if (leak || low) {
                 BasicText(
                     if (leak) "漏气" else "偏低",
                     style = Type.Caption.copy(color = accent),
-                    maxLines = 1,
                 )
             }
         }
-        Spacer(Modifier.height(5.dp))
+        Spacer(Modifier.height(6.dp))
         Row(verticalAlignment = Alignment.Bottom) {
             BasicText(
                 kpa?.let { String.format(Locale.US, "%.1f", it / 100f) } ?: "--",
-                style = Type.Title.copy(color = if (leak || low) accent else Color.White, fontSize = 21.sp),
+                style = Type.LargeTitle.copy(color = if (leak || low) accent else Color.White),
             )
-            Spacer(Modifier.width(2.dp))
+            Spacer(Modifier.width(3.dp))
             BasicText(
                 "bar",
-                Modifier.padding(bottom = 2.dp),
+                Modifier.padding(bottom = 3.dp),
                 style = Type.Caption.copy(color = SoftText),
             )
         }
@@ -639,10 +663,8 @@ private fun TireCard(label: String, pos: Int, reading: TirePressure.Reading, mod
                 temp != null -> "$temp°C"
                 else -> "暂无数据"
             },
-            Modifier.padding(top = 1.dp),
+            Modifier.padding(top = 2.dp),
             style = Type.Caption.copy(color = SoftText),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
         )
     }
 }

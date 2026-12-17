@@ -566,16 +566,16 @@ object AerialSettings {
 
     fun toggleCarCenterControl(id: String) {
         if (CarShortcuts.byId(id) == null) return
-        val order = CarShortcuts.ALL.map { it.id }
         val current = carCenterControls
-        val next = if (id in current) current - id else (current + id).sortedBy { order.indexOf(it) }
-        carCenterControls = next
-        app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putString("car_center_controls_v2", next.joinToString(",")) }
+        // 新勾选的追加到末尾；取消的移除，保留用户自定义好的顺序。
+        val next = if (id in current) current - id else current + id
+        updateCarCenterControls(next)
     }
 
+    /** 按传入顺序保存（支持拖动自定义位置），只过滤不存在的 id。 */
     fun updateCarCenterControls(ids: List<String>) {
-        val order = CarShortcuts.ALL.map { it.id }
-        val next = ids.filter { it in order }.distinct().sortedBy { order.indexOf(it) }
+        val valid = CarShortcuts.ALL.map { it.id }.toSet()
+        val next = ids.filter { it in valid }.distinct()
         carCenterControls = next
         app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putString("car_center_controls_v2", next.joinToString(",")) }
     }
