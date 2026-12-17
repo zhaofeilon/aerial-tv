@@ -134,6 +134,8 @@ fun WallpaperSheet(
     onDismiss: () -> Unit,
     hiddenCount: Int,
     onHiddenApps: () -> Unit,
+    frozenCount: Int = 0,
+    onFrozenApps: () -> Unit = {},
     onHomeLock: (on: Boolean) -> Unit,
     onStartScreensaver: () -> Unit,
     onPin: (on: Boolean) -> Unit,
@@ -340,6 +342,13 @@ fun WallpaperSheet(
                             Glyph.ChevronRight,
                             onHiddenApps,
                             focusRequester = hiddenAppsFocus,
+                        )
+                    }
+                    SettingRow(R.string.st_frozen_apps, stringResource(R.string.st_frozen_apps_hint), note) {
+                        ActionChip(
+                            if (frozenCount == 0) "无" else "${frozenCount} 个",
+                            Glyph.ChevronRight,
+                            onFrozenApps,
                         )
                     }
                 }

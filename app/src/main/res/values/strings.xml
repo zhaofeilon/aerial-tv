@@ -228,6 +228,8 @@
     <string name="st_off">Off</string>
     <string name="st_hidden_apps">Hidden Apps</string>
     <string name="st_hidden_apps_hint">Apps hidden from Home are kept here, to put back. With a parental PIN set, it asks for the PIN first.</string>
+    <string name="st_frozen_apps">App Freeze</string>
+    <string name="st_frozen_apps_hint">Frozen apps are stopped and hidden; unfreeze them here.</string>
     <string name="st_home_lock">Lock Home</string>
     <string name="st_home_lock_hint">When on, holding OK or pressing Menu on an app opens no menu, so apps can’t be moved, hidden or uninstalled by accident. With a parental PIN, turning it off asks for the PIN.</string>
     <string name="home_locked_notice">Home is locked. To arrange apps, turn off Lock Home in Personalize.</string>

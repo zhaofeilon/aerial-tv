@@ -72,6 +72,7 @@ import app.orchard.tv.ui.components.consumeTaps
 import app.orchard.tv.ui.components.dismissOnTap
 import app.orchard.tv.ui.components.liquidGlass
 import app.orchard.tv.settings.AerialSettings
+import app.orchard.tv.system.AppFreezer
 import app.orchard.tv.ui.components.smoothBackground
 import app.orchard.tv.ui.components.smoothBorder
 import app.orchard.tv.ui.components.smoothCut
@@ -153,6 +154,7 @@ fun AppMenu(
     /** The menu belongs to an app inside a folder. */
     inFolder: Boolean,
     onHide: (String) -> Unit,
+    onFreeze: (String) -> Unit,
     onInfo: (String) -> Unit,
     onUninstall: (String) -> Unit,
     onUnpin: (String) -> Unit,
@@ -253,6 +255,11 @@ fun AppMenu(
                                 MenuRow(Glyph.EyeSlash, stringResource(R.string.menu_unpin_source), { onUnpin(shownApp.key) })
                             } else {
                                 MenuRow(Glyph.EyeSlash, stringResource(R.string.menu_hide), { onHide(shownApp.key) }, focusRequester = if (inFolder) null else first)
+                                if (shownApp.shortcut == null && shownApp.carAction == null &&
+                                    shownApp.packageName != context.packageName
+                                ) {
+                                    MenuRow(Glyph.Power, "冻结应用", { onFreeze(shownApp.packageName) })
+                                }
                                 // A picture chosen on the phone page; changing it is done there.
                                 if (customIcon) {
                                     MenuRow(Glyph.Photo, stringResource(R.string.menu_reset_icon), { onResetIcon(shownApp.key) })
@@ -361,6 +368,63 @@ fun MiniTile(app: AppEntry, focused: Boolean, modifier: Modifier = Modifier) {
                 dstSize = IntSize((at.width * size.width).roundToInt(), (at.height * size.height).roundToInt()),
                 filterQuality = FilterQuality.Medium,
             )
+        }
+    }
+}
+
+/** 已冻结（系统停用）的应用，点击解冻恢复。Reached from 桌面设置. */
+@Composable
+fun FrozenAppsSheet(
+    visible: Boolean,
+    apps: List<AppFreezer.Frozen>,
+    onUnfreeze: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val first = remember { FocusRequester() }
+    BackHandler(enabled = visible, onBack = onDismiss)
+    LaunchedEffect(visible, apps.size) {
+        if (visible && apps.isNotEmpty()) {
+            withFrameNanos { }
+            runCatching { first.requestFocus() }
+        }
+    }
+    AnimatedVisibility(
+        visible = visible,
+        enter = fadeIn(tween(200, easing = Motion.EaseOut)) + scaleIn(tween(300, easing = Motion.Drawer), initialScale = 0.94f),
+        exit = fadeOut(tween(150, easing = Motion.EaseOut)) + scaleOut(tween(150, easing = Motion.EaseOut), targetScale = 0.97f),
+        modifier = Modifier.fillMaxSize(),
+    ) {
+        Box(Modifier.fillMaxSize().dismissOnTap(onDismiss).background(Color.Black.copy(alpha = 0.35f)), contentAlignment = Alignment.Center) {
+            Column(
+                Modifier
+                    .width(480.dp)
+                    .consumeTaps()
+                    .heightIn(max = 480.dp)
+                    .liquidGlass(28.dp)
+                    .padding(24.dp),
+            ) {
+                BasicText("应用冻结", style = Type.LargeTitle)
+                BasicText(
+                    if (apps.isEmpty()) "还没有冻结的应用。长按桌面应用 →「冻结应用」。" else "点击已冻结的应用即可解冻并恢复显示。",
+                    style = Type.Callout,
+                    modifier = Modifier.padding(top = 4.dp, bottom = 14.dp),
+                )
+                Column(
+                    Modifier
+                        .weight(1f, fill = false)
+                        .verticalScroll(rememberScrollState()),
+                ) {
+                    apps.forEachIndexed { i, app ->
+                        MenuRow(
+                            Glyph.Power,
+                            app.label,
+                            { onUnfreeze(app.packageName) },
+                            focusRequester = if (i == 0) first else null,
+                            trailing = "解冻",
+                        )
+                    }
+                }
+            }
         }
     }
 }

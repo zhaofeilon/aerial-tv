@@ -1145,6 +1145,10 @@ fun HomeScreen(
                 closeMenu()
                 vm.hide(key)
             },
+            onFreeze = { pkg ->
+                closeMenu()
+                vm.freezeApp(pkg)
+            },
             onInfo = { closeMenu(); onAppInfo(it) },
             onUninstall = { closeMenu(); onUninstall(it) },
             onUnpin = { key ->
@@ -1221,6 +1225,13 @@ fun HomeScreen(
             onDismiss = { vm.overlay = Overlay.Wallpaper(WallpaperFocus.HiddenApps) },
         )
 
+        FrozenAppsSheet(
+            visible = overlay is Overlay.FrozenApps,
+            apps = vm.frozenApps,
+            onUnfreeze = { pkg -> vm.unfreezeApp(pkg) },
+            onDismiss = { vm.overlay = Overlay.Wallpaper() },
+        )
+
         WallpaperSheet(
             visible = overlay is Overlay.Wallpaper,
             focusTarget = (overlay as? Overlay.Wallpaper)?.focus ?: WallpaperFocus.Default,
@@ -1229,6 +1240,8 @@ fun HomeScreen(
             onDismiss = { vm.overlay = Overlay.None },
             hiddenCount = vm.hiddenApps.size,
             onHiddenApps = { vm.whenUnlocked { vm.overlay = Overlay.HiddenApps } },
+            frozenCount = vm.frozenApps.size,
+            onFrozenApps = { vm.whenUnlocked { vm.overlay = Overlay.FrozenApps } },
             // Locking needs nothing; unlocking, the PIN where one is set.
             onHomeLock = { on ->
                 if (on == AerialSettings.homeLocked) Unit

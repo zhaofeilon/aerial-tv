@@ -27,6 +27,7 @@ import app.orchard.tv.apps.folderEntry
 import app.orchard.tv.apps.sourceEntry
 import app.orchard.tv.settings.AerialSettings
 import app.orchard.tv.settings.Restricted
+import app.orchard.tv.system.AppFreezer
 import app.orchard.tv.system.XgimiBoost
 import app.orchard.tv.system.Brightness
 import app.orchard.tv.system.DiagLog
@@ -66,6 +67,7 @@ sealed interface Overlay {
     data class AppMenu(val key: String, val anchor: Rect, val inFolder: String? = null) : Overlay
     data class Folder(val id: String) : Overlay
     data object HiddenApps : Overlay
+    data object FrozenApps : Overlay
     data class Wallpaper(val focus: WallpaperFocus = WallpaperFocus.Default) : Overlay
     /** CarDesk 迁移来的车机扩展设置：自动任务 / 车控快捷键 / Dock 与导航栏。 */
     data class CarTools(val page: app.orchard.tv.cardesk.CarToolsPage = app.orchard.tv.cardesk.CarToolsPage.Tasks) : Overlay
@@ -98,6 +100,8 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
 
     var apps by mutableStateOf<List<AppEntry>>(emptyList()); private set
     var hiddenApps by mutableStateOf<List<AppEntry>>(emptyList()); private set
+    /** 已冻结（系统停用）的应用，供桌面设置里解冻。 */
+    var frozenApps by mutableStateOf<List<AppFreezer.Frozen>>(emptyList()); private set
 
     /**
      * Every tile Kids and Elders mode can show, in the owner's Home order: Home's apps with each
@@ -206,6 +210,7 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         AppCatalog.pinSource = ::pinSourceById
         AppCatalog.layout = layoutOps
         reload()
+        refreshFrozenApps()
         // The light engine is written off the main thread: a held key repeats every few tens of ms,
         // and doing the HAL call on the key's own thread left the row lagging behind the picture.
         viewModelScope.launch(Dispatchers.Default) {
@@ -708,6 +713,42 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
     fun hide(key: String) {
         store.hide(key)
         arrange()
+    }
+
+    fun refreshFrozenApps() {
+        viewModelScope.launch {
+            frozenApps = withContext(Dispatchers.IO) { AppFreezer.frozenApps(context) }
+        }
+    }
+
+    /** 长按应用菜单里的「冻结应用」：系统级停用，停止运行并隐藏图标。 */
+    fun freezeApp(key: String) {
+        val label = all.firstOrNull { it.packageName == key || it.key == key }?.label ?: key
+        viewModelScope.launch {
+            val res = withContext(Dispatchers.IO) { AppFreezer.setFrozen(context, key, true) }
+            refreshFrozenApps()
+            if (res.isSuccess) {
+                notify("已冻结：$label", Glyph.Power)
+                reload()
+            } else {
+                notify(res.exceptionOrNull()?.message ?: "冻结失败", Glyph.Power)
+            }
+        }
+    }
+
+    fun unfreezeApp(pkg: String) {
+        val label = frozenApps.firstOrNull { it.packageName == pkg }?.label
+            ?: all.firstOrNull { it.packageName == pkg }?.label ?: pkg
+        viewModelScope.launch {
+            val res = withContext(Dispatchers.IO) { AppFreezer.setFrozen(context, pkg, false) }
+            refreshFrozenApps()
+            if (res.isSuccess) {
+                notify("已解冻：$label", Glyph.Refresh)
+                reload()
+            } else {
+                notify(res.exceptionOrNull()?.message ?: "解冻失败", Glyph.Refresh)
+            }
+        }
     }
 
     fun unhide(key: String) {

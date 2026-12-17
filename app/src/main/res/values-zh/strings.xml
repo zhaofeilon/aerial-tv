@@ -227,6 +227,8 @@
     <string name="st_off">关</string>
     <string name="st_hidden_apps">隐藏的 App</string>
     <string name="st_hidden_apps_hint">从主屏幕隐藏的 App 在这里，可以放回主屏幕。设了家长密码时要先输入密码。</string>
+    <string name="st_frozen_apps">应用冻结</string>
+    <string name="st_frozen_apps_hint">冻结后应用停止运行并隐藏，可在这里解冻恢复。</string>
     <string name="st_home_lock">锁定主屏幕</string>
     <string name="st_home_lock_hint">开启后，长按 App 或按菜单键不再弹出整理菜单，App 不会被误移动、隐藏或卸载。设了家长密码时，关闭要输入密码。</string>
     <string name="home_locked_notice">主屏幕已锁定。要整理 App，在个性化里关闭「锁定主屏幕」。</string>
