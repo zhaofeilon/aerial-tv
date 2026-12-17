@@ -237,8 +237,10 @@ object AerialSettings {
     /** 勾选要显示在桌面的车控快捷键 id，顺序按 CarDesk 快捷键列表；默认保留原来的六块。 */
     var carDeskTiles by mutableStateOf(CarShortcuts.DEFAULT_DESKTOP); private set
 
-    /** 下滑控制中心「车辆控制」里显示的车控快捷键 id；默认包含目前已有的全部车控。 */
-    var carCenterControls by mutableStateOf(CarShortcuts.ALL.map { it.id }); private set
+    /** 下滑控制中心「车辆控制」里显示的车控快捷键 id；默认包含左侧网格的全部车控。 */
+    var carCenterControls by mutableStateOf(
+        CarShortcuts.ALL.map { it.id }.filterNot { it in CarShortcuts.RIGHT_PANEL_IDS },
+    ); private set
 
     /** 下滑控制中心每行显示几个车控（2–8，默认 4）。 */
     var carCenterColumns by mutableStateOf(4); private set
@@ -393,18 +395,15 @@ object AerialSettings {
         carDeskTiles = prefs.getString("car_desk_tiles", null)?.split(',')?.map { it.trim() }?.filter {
             it.isNotEmpty() && CarShortcuts.byId(it) != null
         } ?: CarShortcuts.DEFAULT_DESKTOP
-        val order = CarShortcuts.ALL.map { it.id }
+        val order = CarShortcuts.ALL.map { it.id }.filterNot { it in CarShortcuts.RIGHT_PANEL_IDS }
         carCenterColumns = prefs.getInt("car_center_columns", 4).coerceIn(2, 8)
         carCenterPosX = prefs.getFloat("car_center_pos_x", 0.5f).coerceIn(0f, 1f)
         carCenterPosY = prefs.getFloat("car_center_pos_y", 0.5f).coerceIn(0f, 1f)
-        val systemIds = listOf("wifi", "bluetooth", "hotspot").filter { it in order }
         val savedCenterV2 = prefs.getString("car_center_controls_v2", null)
         val savedCenterOld = prefs.getString("car_center_controls", null)
         carCenterControls = when {
             savedCenterV2 != null -> savedCenterV2.split(',').map { it.trim() }.filter { it in order }.distinct()
-            // 旧版只有车控，升级后把新增的 WiFi / 蓝牙 / 热点默认也选中（之后可在编辑里取消）。
-            savedCenterOld != null -> (savedCenterOld.split(',').map { it.trim() }.filter { it in order } + systemIds)
-                .distinct().sortedBy { order.indexOf(it) }
+            savedCenterOld != null -> savedCenterOld.split(',').map { it.trim() }.filter { it in order }.distinct()
             else -> order
         }
         fillHome = prefs.getBoolean("home_fill", false)
@@ -565,16 +564,16 @@ object AerialSettings {
     // ---- 下滑控制中心的车控编辑 ----
 
     fun toggleCarCenterControl(id: String) {
-        if (CarShortcuts.byId(id) == null) return
+        if (CarShortcuts.byId(id) == null || id in CarShortcuts.RIGHT_PANEL_IDS) return
         val current = carCenterControls
         // 新勾选的追加到末尾；取消的移除，保留用户自定义好的顺序。
         val next = if (id in current) current - id else current + id
         updateCarCenterControls(next)
     }
 
-    /** 按传入顺序保存（支持拖动自定义位置），只过滤不存在的 id。 */
+    /** 按传入顺序保存（支持拖动自定义位置），只保留左侧网格的车控 id。 */
     fun updateCarCenterControls(ids: List<String>) {
-        val valid = CarShortcuts.ALL.map { it.id }.toSet()
+        val valid = CarShortcuts.ALL.map { it.id }.filterNot { it in CarShortcuts.RIGHT_PANEL_IDS }.toSet()
         val next = ids.filter { it in valid }.distinct()
         carCenterControls = next
         app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putString("car_center_controls_v2", next.joinToString(",")) }

@@ -1,9 +1,11 @@
 package app.orchard.tv.ui.cardesk
 
 import android.content.Context
+import android.content.Intent
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -37,6 +39,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
@@ -51,12 +54,16 @@ import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.orchard.tv.cardesk.CarShortcut
 import app.orchard.tv.cardesk.CarShortcuts
 import app.orchard.tv.settings.AerialSettings
+import app.orchard.tv.system.CarControl
+import app.orchard.tv.system.LaunchFallback
+import app.orchard.tv.system.SystemProbe
 import app.orchard.tv.system.TirePressure
 import app.orchard.tv.ui.components.Pressable
 import app.orchard.tv.ui.components.consumeTaps
@@ -66,6 +73,7 @@ import app.orchard.tv.ui.theme.Motion
 import app.orchard.tv.ui.theme.Palette
 import app.orchard.tv.ui.theme.Type
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import java.util.Locale
 
 private val TileH = 62.dp
@@ -197,6 +205,8 @@ fun CarCenter(
                             .padding(horizontal = 12.dp, vertical = 10.dp),
                     ) {
                         val columns = AerialSettings.carCenterColumns
+                        val gridAll = CarShortcuts.ALL.filter { it.id !in CarShortcuts.RIGHT_PANEL_IDS }
+                        val shownIds = AerialSettings.carCenterControls
                         Row(
                             Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
@@ -204,7 +214,7 @@ fun CarCenter(
                         ) {
                             BasicText("车辆控制", style = Type.Title)
                             BasicText(
-                                "${AerialSettings.carCenterControls.size} 项",
+                                "${shownIds.count { it !in CarShortcuts.RIGHT_PANEL_IDS }} 项",
                                 style = Type.Caption.copy(color = SoftText),
                             )
                             Spacer(Modifier.weight(1f))
@@ -238,7 +248,7 @@ fun CarCenter(
                                     overflow = TextOverflow.Ellipsis,
                                 )
                                 CenterMiniPill("全选") {
-                                    AerialSettings.updateCarCenterControls(CarShortcuts.ALL.map { it.id })
+                                    AerialSettings.updateCarCenterControls(gridAll.map { it.id })
                                     tick++
                                 }
                                 CenterMiniPill("清空") {
@@ -251,12 +261,12 @@ fun CarCenter(
 
                         // 读一下 tick，点击车控/编辑后触发重组刷新高亮。
                         val refresh = tick
-                        val shownIds = AerialSettings.carCenterControls
                         val cols = AerialSettings.carCenterColumns
                         // 扁平顺序：已选按自定义顺序在前，未选（仅编辑时）按默认顺序排在后面。
                         val selected = shownIds.mapNotNull { CarShortcuts.byId(it) }
+                            .filter { it.id !in CarShortcuts.RIGHT_PANEL_IDS }
                         val unselected = if (editing) {
-                            CarShortcuts.ALL.filter { it.id !in shownIds }
+                            gridAll.filter { it.id !in shownIds }
                         } else emptyList()
                         val itemsFlat = selected + unselected
 
@@ -363,12 +373,20 @@ fun CarCenter(
                         }
                     }
 
-                    // 右：胎压
-                    TirePanel(
+                    // 右：系统开关（WiFi/蓝牙/热点 + 能源模式）+ 下方胎压
+                    Column(
                         Modifier
                             .width(274.dp)
                             .fillMaxHeight(),
-                    )
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        SystemPanel()
+                        TirePanel(
+                            Modifier
+                                .fillMaxWidth()
+                                .weight(1f),
+                        )
+                    }
                 }
             }
         }
@@ -525,6 +543,219 @@ private fun CenterTile(
                 )
             }
         }
+    }
+}
+
+/**
+ * 右侧上方系统面板：和原来的 ControlCenter 一样，能源模式三档 + WiFi / 蓝牙 / 热点直接开关。
+ * 开关失败（固件答不了）时退回系统对应设置页。
+ */
+@Composable
+private fun SystemPanel() {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var wifi by remember { mutableStateOf(SystemProbe.wifiOn(context)) }
+    var bluetooth by remember { mutableStateOf(SystemProbe.bluetoothOn(context)) }
+    var hotspot by remember { mutableStateOf(SystemProbe.hotspotOn(context)) }
+    var energyMode by remember { mutableStateOf(CarControl.energyMode(context)) }
+
+    LaunchedEffect(Unit) {
+        wifi = SystemProbe.wifiOn(context)
+        bluetooth = SystemProbe.bluetoothOn(context)
+        hotspot = SystemProbe.hotspotOn(context)
+        energyMode = CarControl.energyMode(context)
+        while (true) {
+            delay(2000)
+            wifi = SystemProbe.wifiOn(context)
+            bluetooth = SystemProbe.bluetoothOn(context)
+            hotspot = SystemProbe.hotspotOn(context)
+            energyMode = CarControl.energyMode(context)
+        }
+    }
+
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(20.dp))
+            .background(GlassPanel)
+            .border(1.dp, PanelStroke, RoundedCornerShape(20.dp))
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+    ) {
+        BasicText("能源模式", style = Type.Caption.copy(color = SoftText))
+        Spacer(Modifier.height(5.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            EnergyPill(
+                "极限纯电",
+                energyMode == CarControl.ENERGY_EV_MAX,
+                Modifier.weight(1f),
+            ) {
+                CarControl.setEnergyMode(context, CarControl.ENERGY_EV_MAX)
+                energyMode = CarControl.ENERGY_EV_MAX
+            }
+            EnergyPill(
+                "纯电优先",
+                energyMode == CarControl.ENERGY_EV_FIRST,
+                Modifier.weight(1f),
+            ) {
+                CarControl.setEnergyMode(context, CarControl.ENERGY_EV_FIRST)
+                energyMode = CarControl.ENERGY_EV_FIRST
+            }
+            EnergyPill(
+                "燃油优先",
+                energyMode == CarControl.ENERGY_FUEL_FIRST,
+                Modifier.weight(1f),
+            ) {
+                CarControl.setEnergyMode(context, CarControl.ENERGY_FUEL_FIRST)
+                energyMode = CarControl.ENERGY_FUEL_FIRST
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+            SystemRoundButton(Glyph.Wifi, "WiFi", wifi) {
+                val want = !SystemProbe.wifiOn(context)
+                if (SystemProbe.setWifiOn(context, want) == true) {
+                    wifi = want
+                } else {
+                    openSettingsPages(context, SystemProbe.networkSettingsIntents(context))
+                }
+            }
+            SystemRoundButton(Glyph.Bluetooth, "蓝牙", bluetooth) {
+                // 现读一次再取反，避免刚关完又用缓存旧值重复发关闭。
+                val want = !SystemProbe.bluetoothOn(context)
+                if (SystemProbe.setBluetoothOn(context, want) == true) {
+                    bluetooth = want
+                    scope.launch {
+                        holdRadio(want, { SystemProbe.bluetoothOn(context) }) {
+                            SystemProbe.setBluetoothOn(context, want)
+                        }
+                    }
+                } else {
+                    openSettingsPages(context, SystemProbe.bluetoothSettingsIntents(context))
+                }
+            }
+            SystemRoundButton(Glyph.Hotspot, "热点", hotspot == true) {
+                val want = hotspot != true
+                if (SystemProbe.setHotspotOn(context, want) == true) {
+                    hotspot = want
+                } else {
+                    openSettingsPages(context, SystemProbe.hotspotSettingsIntents(context))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EnergyPill(
+    label: String,
+    selected: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
+    Pressable(onClick = onClick, modifier = modifier, focusedScale = 1.04f, label = label) { state ->
+        val bg by animateColorAsState(
+            when {
+                state.focused -> Palette.Focus
+                selected -> Palette.Focus.copy(alpha = 0.85f)
+                else -> Color(0x14FFFFFF)
+            },
+            tween(140, easing = Motion.EaseOut),
+            label = "cc-energy-bg",
+        )
+        val fg = if (state.focused || selected) Palette.OnFocus else SoftText
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(36.dp)
+                .clip(RoundedCornerShape(18.dp))
+                .background(bg)
+                .then(
+                    when {
+                        state.focused -> Modifier.border(2.dp, Color(0x66FFFFFF), RoundedCornerShape(18.dp))
+                        selected -> Modifier
+                        else -> Modifier.border(1.dp, Color(0x22FFFFFF), RoundedCornerShape(18.dp))
+                    },
+                )
+                .padding(horizontal = 4.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            BasicText(
+                label,
+                modifier = Modifier.fillMaxWidth(),
+                style = Type.Caption.copy(color = fg, textAlign = TextAlign.Center),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+@Composable
+private fun SystemRoundButton(
+    glyph: Glyph,
+    label: String,
+    active: Boolean?,
+    onClick: () -> Unit,
+) {
+    Pressable(onClick = onClick, focusedScale = 1.06f, label = label) { state ->
+        val on = active == true
+        val bg by animateColorAsState(
+            when {
+                on -> Palette.Focus
+                state.focused -> Color(0x3DFFFFFF)
+                else -> Color(0x1AFFFFFF)
+            },
+            tween(140, easing = Motion.EaseOut),
+            label = "cc-round-bg",
+        )
+        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(72.dp)) {
+            Box(
+                Modifier
+                    .size(46.dp)
+                    .clip(CircleShape)
+                    .background(bg)
+                    .border(
+                        1.dp,
+                        when {
+                            on -> Color.Transparent
+                            state.focused -> Color(0xCCFFFFFF)
+                            else -> Color(0x24FFFFFF)
+                        },
+                        CircleShape,
+                    ),
+                contentAlignment = Alignment.Center,
+            ) {
+                GlyphIcon(
+                    glyph,
+                    if (on) Palette.OnFocus else Color(0xFFB8B8C0),
+                    21.dp,
+                )
+            }
+            Spacer(Modifier.height(4.dp))
+            BasicText(
+                label,
+                maxLines = 1,
+                style = Type.Caption.copy(
+                    color = if (on || state.focused) Color.White else SoftText,
+                    textAlign = TextAlign.Center,
+                ),
+            )
+        }
+    }
+}
+
+private fun openSettingsPages(context: Context, pages: List<Intent>) {
+    if (pages.isEmpty()) return
+    LaunchFallback.arm(pages.drop(1))
+    runCatching { context.startActivity(pages.first().addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+}
+
+/** 射频开关异步生效：点完隔 1.5 秒回读，没到位就补发一次，最多补三次。 */
+private suspend fun holdRadio(want: Boolean, read: () -> Boolean, write: () -> Unit) {
+    repeat(3) {
+        delay(1500)
+        if (read() == want) return
+        write()
     }
 }
 

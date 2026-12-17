@@ -77,6 +77,12 @@ object CarShortcuts {
 
     val ALL: List<CarShortcut> = GROUPS.flatMap { it.second }
 
+    /** 下滑控制中心右侧独立面板负责的开关/能源模式，不再出现在左侧车控网格里。 */
+    val RIGHT_PANEL_IDS: Set<String> = setOf(
+        "wifi", "bluetooth", "hotspot",
+        "energy_cycle", "energy_ev", "energy_fuel", "energy_max",
+    )
+
     /** 默认显示在桌面的六块，对应 Aerial 原来的车控快捷（近光/示廓/关灯/油箱盖/后视镜/能源模式）。 */
     val DEFAULT_DESKTOP: List<String> = listOf(
         "low_beam", "position_light", "all_lights_off", "fuel_cap", "mirror_fold", ENERGY_CYCLE,
