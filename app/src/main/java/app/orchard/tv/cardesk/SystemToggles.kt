@@ -17,6 +17,21 @@ import android.util.Log
 object SystemToggles {
     private const val TAG = "CardeskToggles"
 
+    fun isWifiOn(context: Context): Boolean = runCatching {
+        val wm = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager
+        wm?.isWifiEnabled == true
+    }.getOrDefault(false)
+
+    fun isBluetoothOn(context: Context): Boolean = runCatching {
+        BluetoothAdapter.getDefaultAdapter()?.isEnabled == true
+    }.getOrDefault(false)
+
+    fun isHotspotOn(context: Context): Boolean = runCatching {
+        val wm = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager ?: return false
+        val state = apState(wm)
+        state == 13 || state == 12
+    }.getOrDefault(false)
+
     @Suppress("DEPRECATION")
     fun setWifi(context: Context, enable: Boolean): Boolean {
         val wm = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager ?: return false

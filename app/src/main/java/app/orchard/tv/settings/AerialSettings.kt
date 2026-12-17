@@ -240,6 +240,13 @@ object AerialSettings {
     /** 下滑控制中心「车辆控制」里显示的车控快捷键 id；默认包含目前已有的全部车控。 */
     var carCenterControls by mutableStateOf(CarShortcuts.ALL.map { it.id }); private set
 
+    /** 下滑控制中心每行显示几个车控（2–8，默认 4）。 */
+    var carCenterColumns by mutableStateOf(4); private set
+
+    /** 下滑控制中心浮动面板的位置，0=靠左/上，0.5=居中，1=靠右/下。 */
+    var carCenterPosX by mutableStateOf(0.5f); private set
+    var carCenterPosY by mutableStateOf(0.5f); private set
+
     /** 桌面铺满整屏：图标从顶上往下排，整块屏幕都能放图标，不再只挤在最低一排。 */
     var fillHome by mutableStateOf(false); private set
 
@@ -386,12 +393,19 @@ object AerialSettings {
         carDeskTiles = prefs.getString("car_desk_tiles", null)?.split(',')?.map { it.trim() }?.filter {
             it.isNotEmpty() && CarShortcuts.byId(it) != null
         } ?: CarShortcuts.DEFAULT_DESKTOP
-        val savedCenter = prefs.getString("car_center_controls", null)
-        carCenterControls = if (savedCenter == null) {
-            CarShortcuts.ALL.map { it.id }
-        } else {
-            val order = CarShortcuts.ALL.map { it.id }
-            savedCenter.split(',').map { it.trim() }.filter { it in order }.distinct()
+        val order = CarShortcuts.ALL.map { it.id }
+        carCenterColumns = prefs.getInt("car_center_columns", 4).coerceIn(2, 8)
+        carCenterPosX = prefs.getFloat("car_center_pos_x", 0.5f).coerceIn(0f, 1f)
+        carCenterPosY = prefs.getFloat("car_center_pos_y", 0.5f).coerceIn(0f, 1f)
+        val systemIds = listOf("wifi", "bluetooth", "hotspot").filter { it in order }
+        val savedCenterV2 = prefs.getString("car_center_controls_v2", null)
+        val savedCenterOld = prefs.getString("car_center_controls", null)
+        carCenterControls = when {
+            savedCenterV2 != null -> savedCenterV2.split(',').map { it.trim() }.filter { it in order }.distinct()
+            // 旧版只有车控，升级后把新增的 WiFi / 蓝牙 / 热点默认也选中（之后可在编辑里取消）。
+            savedCenterOld != null -> (savedCenterOld.split(',').map { it.trim() }.filter { it in order } + systemIds)
+                .distinct().sortedBy { order.indexOf(it) }
+            else -> order
         }
         fillHome = prefs.getBoolean("home_fill", false)
         vehicleGateway = prefs.getString("vehicle_gateway", null) ?: "192.168.1.1:30086"
@@ -556,14 +570,29 @@ object AerialSettings {
         val current = carCenterControls
         val next = if (id in current) current - id else (current + id).sortedBy { order.indexOf(it) }
         carCenterControls = next
-        app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putString("car_center_controls", next.joinToString(",")) }
+        app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putString("car_center_controls_v2", next.joinToString(",")) }
     }
 
     fun updateCarCenterControls(ids: List<String>) {
         val order = CarShortcuts.ALL.map { it.id }
         val next = ids.filter { it in order }.distinct().sortedBy { order.indexOf(it) }
         carCenterControls = next
-        app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putString("car_center_controls", next.joinToString(",")) }
+        app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putString("car_center_controls_v2", next.joinToString(",")) }
+    }
+
+    fun chooseCarCenterColumns(n: Int) {
+        val cols = n.coerceIn(2, 8)
+        carCenterColumns = cols
+        app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putInt("car_center_columns", cols) }
+    }
+
+    fun chooseCarCenterPos(x: Float, y: Float) {
+        carCenterPosX = x.coerceIn(0f, 1f)
+        carCenterPosY = y.coerceIn(0f, 1f)
+        app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit {
+            putFloat("car_center_pos_x", carCenterPosX)
+            putFloat("car_center_pos_y", carCenterPosY)
+        }
     }
 
     fun chooseFillHome(on: Boolean) {

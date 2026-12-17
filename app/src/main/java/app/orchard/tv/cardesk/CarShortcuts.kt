@@ -20,6 +20,11 @@ object CarShortcuts {
     const val ENERGY_CYCLE = "energy_cycle"
 
     val GROUPS: List<Pair<String, List<CarShortcut>>> = listOf(
+        "系统开关" to listOf(
+            CarShortcut("wifi", "WiFi", true, Glyph.Wifi),
+            CarShortcut("bluetooth", "蓝牙", true, Glyph.Bluetooth),
+            CarShortcut("hotspot", "热点", true, Glyph.Hotspot),
+        ),
         "空调" to listOf(
             CarShortcut("ac_power", "空调电源", true, Glyph.Power),
             CarShortcut("ac_max", "最大制冷", false, Glyph.CloudSnow),
@@ -91,8 +96,15 @@ object CarShortcuts {
 
     fun byId(id: String): CarShortcut? = ALL.firstOrNull { it.id == id }
 
-    fun isOn(context: Context, id: String): Boolean =
-        CardeskPrefs.of(context).getBoolean("ctl_$id", false)
+    /** WiFi / 蓝牙 / 热点是系统实时状态，不读 CardeskPrefs 里的记录。 */
+    private val SYSTEM_IDS = setOf("wifi", "bluetooth", "hotspot")
+
+    fun isOn(context: Context, id: String): Boolean = when (id) {
+        "wifi" -> SystemToggles.isWifiOn(context)
+        "bluetooth" -> SystemToggles.isBluetoothOn(context)
+        "hotspot" -> SystemToggles.isHotspotOn(context)
+        else -> CardeskPrefs.of(context).getBoolean("ctl_$id", false)
+    }
 
     fun setOn(context: Context, id: String, on: Boolean) {
         CardeskPrefs.edit(context) { putBoolean("ctl_$id", on) }
@@ -109,11 +121,14 @@ object CarShortcuts {
         }
         val next = if (shortcut.toggle) !isOn(context, id) else true
         val ok = runCatching { runRaw(context, id, next) }.getOrDefault(false)
-        if (shortcut.toggle) setOn(context, id, next)
+        if (shortcut.toggle && id !in SYSTEM_IDS) setOn(context, id, next)
         return ok
     }
 
     private fun runRaw(context: Context, id: String, on: Boolean): Boolean = when (id) {
+        "wifi" -> SystemToggles.setWifi(context, on)
+        "bluetooth" -> SystemToggles.setBluetooth(context, on)
+        "hotspot" -> SystemToggles.setHotspot(context, on)
         "ac_power" -> CarControl.acPower(context, on)
         "ac_max" -> CarControl.acMax(context)
         "inner_loop" -> CarControl.airCirculation(context, on)
