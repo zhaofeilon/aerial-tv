@@ -160,6 +160,19 @@ object AppFreezer {
         ))
     }
 
+    /**
+     * 只用 root（su）执行 shell 命令，绝不回退本机 adbd。
+     * 内存清理等后台自动动作走这里，避免连接 adbd 触发车机「允许 USB 调试吗？」弹窗。
+     */
+    fun rootShellOnce(cmd: String): Result<String> {
+        val wrapped = "$cmd 2>&1; echo __RC=$?"
+        return runCatching {
+            val out = exec(arrayOf("su", "-c", wrapped), 8000)
+            if (out.contains("__RC=0")) Result.success(out)
+            else Result.failure(IllegalStateException("su: " + out.trim().take(160)))
+        }.getOrElse { Result.failure(IllegalStateException("su: " + (it.message ?: it.javaClass.simpleName))) }
+    }
+
     /** 执行一条 shell 命令（root 或本机 adbd），要求退出码为 0 才视为成功。阻塞调用。 */
     fun shellOnce(context: Context, cmd: String): Result<String> {
         val wrapped = "$cmd 2>&1; echo __RC=$?"

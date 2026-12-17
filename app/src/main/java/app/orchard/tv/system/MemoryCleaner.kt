@@ -11,8 +11,9 @@ import kotlin.math.roundToInt
  * 参考「应用管家」的内存清理（车机模式）：
  *  - 保留桌面、Aerial 自己、系统关键进程（android.* / com.android.* 等）
  *  - 清理其它正在运行的应用（地图/导航类系统应用也算可清理项，可在白名单里保护）
- *  - 有 root / 本机 adbd 时用 `am force-stop` + `am kill-all`（和管家一致）
- *  - 没有 shell 权限时退回普通应用可用的 `killBackgroundProcesses`（只清后台，不需要 root）
+ *  - 有 root 时用 `am force-stop` + `am kill-all`（和管家一致）
+ *  - 没有 root 时退回普通应用可用的 `killBackgroundProcesses`（只清后台，不需要 root）
+ *  - 不走本机 adbd，避免每次开机后第一次清内存弹出「允许 USB 调试吗？」
  */
 object MemoryCleaner {
     data class Result(
@@ -123,7 +124,7 @@ object MemoryCleaner {
         var killed = 0
         var shellRan = false
 
-        val ps = AppFreezer.shellOnce(context, "ps -A")
+        val ps = AppFreezer.rootShellOnce("ps -A")
         val running = ps.getOrNull()?.let { parsePsPackages(it) }.orEmpty()
         if (ps.isSuccess) {
             val targets = running.filter { shouldClean(context, it, self, home, whitelist) }
@@ -133,7 +134,7 @@ object MemoryCleaner {
                 }
                 append("am kill-all")
             }
-            val res = AppFreezer.shellOnce(context, cmd)
+            val res = AppFreezer.rootShellOnce(cmd)
             if (res.isSuccess) {
                 usedShell = true
                 shellRan = true
@@ -141,7 +142,7 @@ object MemoryCleaner {
                 if (targets.isEmpty()) killed = 0
             } else {
                 // ps 能跑但 force-stop 失败，尽量用 shell 再试 am kill-all
-                usedShell = AppFreezer.shellOnce(context, "am kill-all").isSuccess
+                usedShell = AppFreezer.rootShellOnce("am kill-all").isSuccess
             }
         }
 
