@@ -222,7 +222,7 @@ class MainActivity : ComponentActivity() {
         if (!GuardSetup.isUserUnlocked(this)) {
             super.onCreate(null)
             if (handOverToFirmwareFallbackHome()) return
-            hideSystemBars()
+            applySystemBars(hideNav = true)
             showLocked()
             return
         }
@@ -277,7 +277,7 @@ class MainActivity : ComponentActivity() {
         }
         DiagLog.init(this)
         DiagLog.i("onCreate ${intent.action} restored=${savedInstanceState != null}; ${DiagLog.device()}")
-        hideSystemBars()
+        applySystemBars(hideNav = vm.overlay != Overlay.None)
         // Unlocked at power-on: what the system kept. Unlocked under the locked window: nothing to
         // restore, and this is the boot's first real start.
         val fresh = savedInstanceState == null
@@ -373,6 +373,15 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+        // 桌面始终隐藏顶部状态栏；进入控制中心/设置等页面时隐藏底部导航栏，回到主页再显示出来。
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                snapshotFlow { vm.overlay == Overlay.None }.collect { atHome ->
+                    applySystemBars(hideNav = !atHome)
+                    if (atHome) SystemBarsPolicy.reapply(this@MainActivity)
+                }
+            }
+        }
         // 自动任务（CarDesk 迁移）：Aerial 在前台期间每 10 秒检查一次定时/电量/上锁等条件任务。
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
@@ -407,11 +416,16 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun hideSystemBars() {
+    /**
+     * 桌面主页：隐藏顶部状态栏、显示底部导航栏；
+     * 控制中心 / 设置等覆盖页：[hideNav] 为 true，额外隐藏底部导航栏。
+     */
+    private fun applySystemBars(hideNav: Boolean) {
         WindowCompat.setDecorFitsSystemWindows(window, false)
         WindowInsetsControllerCompat(window, window.decorView).apply {
-            hide(WindowInsetsCompat.Type.systemBars())
             systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            hide(WindowInsetsCompat.Type.statusBars())
+            if (hideNav) hide(WindowInsetsCompat.Type.navigationBars()) else show(WindowInsetsCompat.Type.navigationBars())
         }
         // Where the bars are drawn anyway (a car head unit keeps its own strip on top of Home), ask
         // for them see-through rather than black: Home draws edge to edge behind them. Firmware
@@ -1086,6 +1100,9 @@ class MainActivity : ComponentActivity() {
     /** What onResume does once the user is unlocked; also run by a start that was locked before. */
     private fun resumeWork() {
         vm.resumed = true
+        // 回到桌面：系统栏按当前页面恢复，沉浸策略始终以 Aerial 设置为准重新写回。
+        applySystemBars(hideNav = vm.overlay != Overlay.None)
+        SystemBarsPolicy.reapply(this)
         // Where a screen-on broadcast was missed: the screen's own state.
         vm.screenOff = getSystemService<PowerManager>()?.isInteractive == false
         CecSwitch.register(this)

@@ -4,7 +4,6 @@ import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
@@ -14,26 +13,18 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import app.orchard.tv.cardesk.ImmersiveMode
 import app.orchard.tv.cardesk.SystemBarsPolicy
-import kotlinx.coroutines.delay
 
 /**
  * 沉浸设置：全局四种模式（默认 / 隐藏状态栏 / 隐藏导航栏 / 全屏），
  * 单个应用的沉浸模式在桌面长按该应用 →「沉浸模式」里设置。
+ * 以 Aerial 本地设置为准，不再从系统 policy_control 反向同步。
  */
 @Composable
 fun ImmersivePage() {
     val context = LocalContext.current
     var tick by remember { mutableIntStateOf(0) }
-    // 别的应用可能随时修改 policy_control：页面打开期间每秒重新读取系统实际状态刷新显示。
-    LaunchedEffect(Unit) {
-        SystemBarsPolicy.syncFromSystem(context)
-        while (true) {
-            delay(1000)
-            tick++
-        }
-    }
     val current = remember(tick) { SystemBarsPolicy.globalMode(context) }
-    CdkNote("全局沉浸模式会写入系统 policy_control；单应用沉浸请在桌面长按应用图标，在应用菜单里选择「沉浸模式」。需要 WRITE_SECURE_SETTINGS 权限（可用 adb 授予）。")
+    CdkNote("全局沉浸模式会写入系统 policy_control；单应用沉浸请在桌面长按应用图标，在应用菜单里选择「沉浸模式」。回到桌面时始终以这里的设置为准。需要 WRITE_SECURE_SETTINGS 权限（可用 adb 授予）。")
 
     CdkSection("全局沉浸模式")
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {

@@ -31,10 +31,10 @@ enum class ImmersiveMode(val key: String, val label: String, val hideStatus: Boo
  *   immersive.status=包名,...   只对指定应用隐藏状态栏（逗号分隔）
  *   immersive.navigation=包名,... 只对指定应用隐藏导航栏（逗号分隔）
  *
- * 系统里的 policy_control 会被别的应用（如仪表接管、CarDesk）修改，所以这里：
- *  - 读取和界面显示都以系统 policy_control 为准，不拿本地旧偏好冒充当前状态；
- *  - 写入时保留别的应用写的非沉浸段，只更新 immersive.status / immersive.navigation；
- *  - 本地偏好只作为系统被清空时的备份。
+ * 以 Aerial 自己的设置为唯一来源（CardeskPrefs）：
+ *  - 界面显示直接读本地设置，不再从系统 policy_control 反向同步；
+ *  - 每次修改或回到桌面主页时，用本地设置重建 immersive 段写回系统（保留非沉浸段）；
+ *  - 别的应用改掉 immersive 设置不会反向影响 Aerial，回到桌面会被 Aerial 的设置覆盖回来。
  */
 object SystemBarsPolicy {
     private const val TAG = "CardeskBars"
@@ -94,51 +94,27 @@ object SystemBarsPolicy {
         }
     }
 
-    private fun globalOf(st: Parsed): ImmersiveMode =
-        ImmersiveMode.of(st.statusAll, st.navAll)
-
-    private fun appOverrideOf(st: Parsed, pkg: String): ImmersiveMode =
-        ImmersiveMode.of(pkg in st.statusPkgs, pkg in st.navPkgs)
-
-    private fun effectiveAppMode(st: Parsed, pkg: String): ImmersiveMode =
-        ImmersiveMode.of(st.statusAll || pkg in st.statusPkgs, st.navAll || pkg in st.navPkgs)
-
     fun currentPolicy(context: Context): String =
         runCatching { Settings.Global.getString(context.contentResolver, KEY) }.getOrNull().orEmpty()
 
-    /** 当前系统实际生效的全局模式（以 policy_control 为准）。 */
-    fun globalMode(context: Context): ImmersiveMode = globalOf(parse(currentPolicy(context)))
+    /** Aerial 设置的全局沉浸模式（以本地设置为准）。 */
+    fun globalMode(context: Context): ImmersiveMode =
+        ImmersiveMode.of(CardeskPrefs.of(context).getString(PREF_GLOBAL, null))
 
-    /** 当前系统实际生效的某应用沉浸覆盖（仅看该应用的独立段，不含全局）。 */
-    fun appMode(context: Context, pkg: String): ImmersiveMode = appOverrideOf(parse(currentPolicy(context)), pkg)
+    /** Aerial 设置的某应用沉浸模式（以本地设置为准，不含全局）。 */
+    fun appMode(context: Context, pkg: String): ImmersiveMode =
+        ImmersiveMode.of(CardeskPrefs.of(context).getString(PREF_APP_PREFIX + pkg, null))
 
-    /** 当前设置了非默认沉浸模式的应用（来自实际 policy_control，包含别的应用写入的设置）。 */
-    fun overriddenApps(context: Context): List<Pair<String, ImmersiveMode>> {
-        val st = parse(currentPolicy(context))
-        val pkgs = LinkedHashSet<String>().apply {
-            addAll(st.statusPkgs)
-            addAll(st.navPkgs)
-        }
-        return pkgs.map { it to effectiveAppMode(st, it) }
-            .filter { it.second != ImmersiveMode.Default }
-            .sortedBy { it.first }
-    }
+    /** Aerial 设置过非默认沉浸模式的应用（以本地设置为准）。 */
+    fun overriddenApps(context: Context): List<Pair<String, ImmersiveMode>> =
+        overriddenAppsFromPrefs(context)
 
-    /** 把系统实际的 policy_control 同步回本地偏好（只读系统，不修改系统）。 */
-    fun syncFromSystem(context: Context) {
-        val st = parse(currentPolicy(context))
-        val g = globalOf(st)
-        val apps = LinkedHashSet<String>().apply {
-            addAll(st.statusPkgs)
-            addAll(st.navPkgs)
-        }.associateWith { effectiveAppMode(st, it) }.filterValues { it != ImmersiveMode.Default }
-        CardeskPrefs.edit(context) {
-            if (g == ImmersiveMode.Default) remove(PREF_GLOBAL) else putString(PREF_GLOBAL, g.key)
-            val keys = CardeskPrefs.of(context).all.keys.filter { it.startsWith(PREF_APP_PREFIX) }
-            keys.forEach { remove(it) }
-            for ((pkg, mode) in apps) putString(PREF_APP_PREFIX + pkg, mode.key)
-        }
-    }
+    private fun overriddenAppsFromPrefs(context: Context): List<Pair<String, ImmersiveMode>> =
+        CardeskPrefs.of(context).all.mapNotNull { (k, v) ->
+            if (!k.startsWith(PREF_APP_PREFIX)) return@mapNotNull null
+            val mode = ImmersiveMode.of(v as? String)
+            if (mode == ImmersiveMode.Default) null else k.removePrefix(PREF_APP_PREFIX) to mode
+        }.sortedBy { it.first }
 
     private fun buildPolicy(st: Parsed): String {
         val segs = st.foreign.toMutableList()
@@ -155,80 +131,59 @@ object SystemBarsPolicy {
         return segs.joinToString(":")
     }
 
-    private fun writeState(context: Context, st: Parsed): Boolean {
+    /** 用 Aerial 本地设置重建沉浸段并写回系统；保留系统里其他非 immersive 段。 */
+    fun applyPrefs(context: Context): Boolean {
+        val prefs = CardeskPrefs.of(context)
+        val g = ImmersiveMode.of(prefs.getString(PREF_GLOBAL, null))
+        val apps = overriddenAppsFromPrefs(context)
+        val st = Parsed(
+            statusAll = g.hideStatus,
+            navAll = g.hideNav,
+            foreign = parse(currentPolicy(context)).foreign,
+        )
+        for ((pkg, mode) in apps) {
+            if (mode.hideStatus) st.statusPkgs.add(pkg)
+            if (mode.hideNav) st.navPkgs.add(pkg)
+        }
         val cr = context.applicationContext.contentResolver
         val want = buildPolicy(st)
-        val ok = runCatching {
+        return runCatching {
             val now = currentPolicy(context)
             if (now != want) Settings.Global.putString(cr, KEY, want)
             currentPolicy(context) == want
-        }.onFailure { Log.w(TAG, "policy_control write failed", it) }.getOrDefault(false)
-        if (!ok) {
-            Log.w(TAG, "policy_control not applied (need WRITE_SECURE_SETTINGS via adb): want=$want now=${currentPolicy(context)}")
-        } else {
-            syncFromSystem(context)
-        }
-        return ok
+        }.onFailure { Log.w(TAG, "policy_control write failed", it) }
+            .getOrDefault(false)
+            .also { ok ->
+                if (!ok) Log.w(TAG, "policy_control not applied (need WRITE_SECURE_SETTINGS via adb): want=$want now=${currentPolicy(context)}")
+            }
     }
 
-    /** 按系统当前 policy_control 合并写入全局模式，保留别的应用写的段。 */
+    /** 写入 Aerial 全局模式并立即应用到系统。 */
     fun setGlobalMode(context: Context, mode: ImmersiveMode): Boolean {
-        val st = parse(currentPolicy(context))
-        st.statusAll = mode.hideStatus
-        st.navAll = mode.hideNav
-        return writeState(context, st)
+        CardeskPrefs.edit(context) {
+            if (mode == ImmersiveMode.Default) remove(PREF_GLOBAL) else putString(PREF_GLOBAL, mode.key)
+        }
+        return applyPrefs(context)
     }
 
     /** 单个应用的沉浸模式；Default 表示清除该应用的覆盖、跟随全局。 */
     fun setAppMode(context: Context, pkg: String, mode: ImmersiveMode): Boolean {
         if (pkg.isBlank()) return false
-        val st = parse(currentPolicy(context))
-        st.statusPkgs.remove(pkg)
-        st.navPkgs.remove(pkg)
-        if (mode.hideStatus) st.statusPkgs.add(pkg)
-        if (mode.hideNav) st.navPkgs.add(pkg)
-        return writeState(context, st)
-    }
-
-    /** 兼容旧调用：以系统实际状态为准同步显示，不做覆盖写入。 */
-    fun apply(context: Context): Boolean {
-        syncFromSystem(context)
-        return true
-    }
-
-    /**
-     * 启动时同步：系统里已有沉浸段（可能是别的应用写的）时采纳系统状态；
-     * 只有 policy_control 完全为空（例如系统重置）才用本地偏好恢复一次。
-     */
-    fun reapply(context: Context) {
-        val raw = currentPolicy(context).trim()
-        if (raw.isEmpty()) {
-            val prefs = CardeskPrefs.of(context)
-            val g = ImmersiveMode.of(prefs.getString(PREF_GLOBAL, null))
-            val appModes = overriddenAppsFromPrefs(context)
-            if (g != ImmersiveMode.Default || appModes.isNotEmpty()) {
-                val st = Parsed(
-                    statusAll = g.hideStatus,
-                    navAll = g.hideNav,
-                )
-                for ((pkg, mode) in appModes) {
-                    if (mode.hideStatus) st.statusPkgs.add(pkg)
-                    if (mode.hideNav) st.navPkgs.add(pkg)
-                }
-                if (writeState(context, st)) return
-            }
+        CardeskPrefs.edit(context) {
+            if (mode == ImmersiveMode.Default) remove(PREF_APP_PREFIX + pkg) else putString(PREF_APP_PREFIX + pkg, mode.key)
         }
-        syncFromSystem(context)
+        return applyPrefs(context)
     }
 
-    private fun overriddenAppsFromPrefs(context: Context): List<Pair<String, ImmersiveMode>> =
-        CardeskPrefs.of(context).all.mapNotNull { (k, v) ->
-            if (!k.startsWith(PREF_APP_PREFIX)) return@mapNotNull null
-            val mode = ImmersiveMode.of(v as? String)
-            if (mode == ImmersiveMode.Default) null else k.removePrefix(PREF_APP_PREFIX) to mode
-        }.sortedBy { it.first }
+    /** 兼容旧调用。 */
+    fun apply(context: Context): Boolean = applyPrefs(context)
 
-    /** 清除全部沉浸设置（包括别的应用写在 policy_control 里的沉浸段），并恢复系统栏。 */
+    /** 回到桌面主页时调用：始终以 Aerial 自己的沉浸设置为准写回系统。 */
+    fun reapply(context: Context) {
+        applyPrefs(context)
+    }
+
+    /** 清除 Aerial 的全部沉浸设置，并恢复系统栏（保留非沉浸段）。 */
     fun restoreAll(context: Context): Boolean {
         CardeskPrefs.edit(context) {
             remove(PREF_GLOBAL)
@@ -236,9 +191,11 @@ object SystemBarsPolicy {
             keys.forEach { remove(it) }
         }
         val st = parse(currentPolicy(context))
-        return writeState(
-            context,
-            Parsed(foreign = st.foreign.toMutableList()),
-        )
+        val want = buildPolicy(Parsed(foreign = st.foreign.toMutableList()))
+        val cr = context.applicationContext.contentResolver
+        return runCatching {
+            Settings.Global.putString(cr, KEY, want)
+            currentPolicy(context) == want
+        }.getOrDefault(false)
     }
 }
