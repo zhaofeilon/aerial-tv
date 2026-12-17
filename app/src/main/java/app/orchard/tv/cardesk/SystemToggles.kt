@@ -49,69 +49,89 @@ object SystemToggles {
         }.onFailure { Log.w(TAG, "bluetooth toggle failed", it) }.getOrDefault(false)
     }
 
-    /** 热点切换放到后台线程，避免校验时阻塞主线程；返回是否已下发。 */
-    fun setHotspot(context: Context, enable: Boolean): Boolean {
+    /** 热点切换（同步）：依次尝试 startSoftAp / setWifiApEnabled，返回是否已下发。 */
+    fun setHotspot(context: Context, enable: Boolean): Boolean = setHotspotNow(context, enable)
+
+    fun setHotspotNow(context: Context, enable: Boolean): Boolean {
         val app = context.applicationContext
-        Thread({
-            val result = runCatching { hotspotNow(app, enable) }
-                .getOrElse { "exception: ${it.javaClass.simpleName}: ${it.message}" }
-            Log.i(TAG, "hotspot ${if (enable) "on" else "off"} -> $result")
-        }, "cardesk-hotspot").start()
-        return true
+        val result = runCatching { hotspotNow(app, enable) }
+            .getOrElse { "exception: ${it.javaClass.simpleName}: ${it.message}" }
+        Log.i(TAG, "hotspot ${if (enable) "on" else "off"} -> $result")
+        return !result.startsWith("failed") && !result.startsWith("exception")
+    }
+
+    /** 绕过 Android 9 隐藏 API 黑名单，否则 setWifiApEnabled / startSoftAp 反射会被拦截。 */
+    @Suppress("PrivateApi")
+    private var hiddenApiExempted = false
+    private fun exemptHiddenApis() {
+        if (hiddenApiExempted) return
+        hiddenApiExempted = true
+        runCatching {
+            val forName = Class::class.java.getDeclaredMethod("forName", String::class.java)
+            val classArrayClass = java.lang.reflect.Array.newInstance(Class::class.java, 0).javaClass
+            val getDeclaredMethod = Class::class.java.getDeclaredMethod(
+                "getDeclaredMethod", String::class.java, classArrayClass,
+            )
+            val vmRuntimeClass = forName.invoke(null, "dalvik.system.VMRuntime") as Class<*>
+            val noParams = java.lang.reflect.Array.newInstance(Class::class.java, 0) as Array<Class<*>>
+            val getRuntime = getDeclaredMethod.invoke(vmRuntimeClass, "getRuntime", noParams) as java.lang.reflect.Method
+            val stringArrayClass = java.lang.reflect.Array.newInstance(String::class.java, 0).javaClass
+            val setExemptions = getDeclaredMethod.invoke(
+                vmRuntimeClass, "setHiddenApiExemptions", arrayOf<Class<*>>(stringArrayClass),
+            ) as java.lang.reflect.Method
+            val runtime = getRuntime.invoke(null)
+            val args: Any = arrayOf("L")
+            setExemptions.invoke(runtime, args)
+        }.onFailure { Log.w(TAG, "hidden api exemption failed: ${it.message}") }
     }
 
     private fun hotspotNow(context: Context, enable: Boolean): String {
-        val wm = context.getSystemService(Context.WIFI_SERVICE) as? WifiManager ?: return "no WifiManager"
+        exemptHiddenApis()
+        val wm = context.getSystemService(Context.WIFI_SERVICE) as? WifiManager ?: return "failed (no WifiManager)"
         val state = apState(wm)
         if (enable && (state == 13 || state == 12)) return "already on"
         if (!enable && (state == 11 || state == 10)) return "already off"
 
         val errors = ArrayList<String>()
+        val apConfig = runCatching {
+            WifiManager::class.java.getMethod("getWifiApConfiguration").apply { isAccessible = true }.invoke(wm) as? WifiConfiguration
+        }.getOrNull()
+
+        // 1) Android 9 的 startSoftAp / stopSoftAp（比 setWifiApEnabled 更容易放行）
         try {
-            val ok = if (enable) {
-                val m = wm.javaClass.getMethod("startSoftAp", WifiConfiguration::class.java)
-                m.invoke(wm, null) as? Boolean ?: false
+            if (enable) {
+                val m = WifiManager::class.java.getMethod("startSoftAp", WifiConfiguration::class.java)
+                m.isAccessible = true
+                val withCfg = runCatching {
+                    if (apConfig != null) (m.invoke(wm, apConfig) as? Boolean) ?: false else false
+                }.getOrDefault(false)
+                val withNull = if (withCfg) true else runCatching { (m.invoke(wm, null) as? Boolean) ?: false }.getOrDefault(false)
+                if (withCfg || withNull) return "startSoftAp"
             } else {
-                val m = wm.javaClass.getMethod("stopSoftAp")
-                m.invoke(wm) as? Boolean ?: false
+                val m = WifiManager::class.java.getMethod("stopSoftAp")
+                m.isAccessible = true
+                if ((m.invoke(wm) as? Boolean) == true) return "stopSoftAp"
             }
-            if (ok) return "startSoftAp/stopSoftAp"
             errors.add("softAp: false")
         } catch (t: Throwable) {
-            errors.add("softAp: ${(t.cause ?: t).javaClass.simpleName}: ${(t.cause ?: t).message}")
+            val c = t.cause ?: t
+            errors.add("softAp: ${c.javaClass.simpleName}: ${c.message}")
         }
 
+        // 2) 旧版 setWifiApEnabled（带真实配置再试空配置）
         try {
-            val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
-            if (cm != null) {
-                if (!enable) {
-                    cm.javaClass.getMethod("stopTethering", Int::class.javaPrimitiveType).invoke(cm, 0)
-                    return "stopTethering"
-                }
-                val cbClass = Class.forName("android.net.ConnectivityManager\$OnStartTetheringCallback")
-                val m4 = runCatching {
-                    cm.javaClass.getMethod("startTethering", Int::class.javaPrimitiveType, Boolean::class.javaPrimitiveType, cbClass, Handler::class.java)
-                }.getOrNull()
-                if (m4 != null) {
-                    m4.invoke(cm, 0, false, null, null)
-                    return "startTethering4"
-                }
-                val m3 = cm.javaClass.getMethod("startTethering", Int::class.javaPrimitiveType, Boolean::class.javaPrimitiveType, cbClass)
-                m3.invoke(cm, 0, false, null)
-                return "startTethering3"
-            }
-            errors.add("tethering: no ConnectivityManager")
-        } catch (t: Throwable) {
-            errors.add("tethering: ${(t.cause ?: t).javaClass.simpleName}: ${(t.cause ?: t).message}")
-        }
-
-        try {
-            val m = wm.javaClass.getMethod("setWifiApEnabled", WifiConfiguration::class.java, Boolean::class.javaPrimitiveType)
-            val ok = m.invoke(wm, null, enable) as? Boolean ?: false
-            if (ok) return "setWifiApEnabled"
+            val m = WifiManager::class.java.getMethod(
+                "setWifiApEnabled", WifiConfiguration::class.java, Boolean::class.javaPrimitiveType,
+            )
+            m.isAccessible = true
+            fun attempt(cfg: WifiConfiguration?): Boolean = runCatching {
+                (m.invoke(wm, cfg, enable) as? Boolean) ?: false
+            }.getOrDefault(false)
+            if ((apConfig != null && attempt(apConfig)) || attempt(null)) return "setWifiApEnabled"
             errors.add("legacy: false")
         } catch (t: Throwable) {
-            errors.add("legacy: ${(t.cause ?: t).javaClass.simpleName}: ${(t.cause ?: t).message}")
+            val c = t.cause ?: t
+            errors.add("legacy: ${c.javaClass.simpleName}: ${c.message}")
         }
         return "failed (${errors.joinToString("; ")})"
     }

@@ -1,5 +1,7 @@
 package app.orchard.tv.system
 
+import app.orchard.tv.cardesk.SystemToggles
+
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -630,23 +632,8 @@ object SystemProbe {
      * 车机（SDK 28）上反射能调通；有的固件要求带一个 WifiConfiguration，所以空参数失败再试一次。
      * 返回 null 表示这台机器答不了，调用方退回设置页。
      */
-    fun setHotspotOn(context: Context, on: Boolean): Boolean? {
-        val wifi = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager ?: return null
-        val configClass = runCatching { Class.forName("android.net.wifi.WifiConfiguration") }.getOrNull() ?: return null
-        val method = runCatching {
-            WifiManager::class.java
-                .getMethod("setWifiApEnabled", configClass, Boolean::class.javaPrimitiveType)
-                .apply { isAccessible = true }
-        }.getOrNull() ?: return null
-        fun attempt(arg: Any?): Boolean? = runCatching { method.invoke(wifi, arg, on) as Boolean }.getOrNull()
-        attempt(null)?.let { if (it) return true }
-        val realConfig = runCatching {
-            WifiManager::class.java.getMethod("getWifiApConfiguration").apply { isAccessible = true }.invoke(wifi)
-        }.getOrNull()
-        attempt(realConfig)?.let { if (it) return true }
-        val config = runCatching { configClass.getDeclaredConstructor().newInstance() }.getOrNull()
-        return attempt(config) ?: false
-    }
+    fun setHotspotOn(context: Context, on: Boolean): Boolean? =
+        SystemToggles.setHotspotNow(context, on)
 
     // Hisense H55E9A (Android 8): the OEM connection panel works, while the leftover AOSP
     // NetworkActivity can crash in its subpages (#760). Other TVs keep their existing order.
