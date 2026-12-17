@@ -19,8 +19,8 @@ android {
         // Android 5.0. Compose 1.10 and later need 6.0, so the Compose BOM below stays on 1.9.
         minSdk = 21
         targetSdk = 34
-        versionCode = 170
-        versionName = "2.21"
+        versionCode = 171
+        versionName = "2.22"
         // `./gradlew -Pdiag ...`: a build for one reporter's TV whose logcat shows no app lines;
         // see system/DiagLog.kt.
         // `./gradlew -Ptvtest ...`: a copy under another package (app.orchard.tv.c11test), to sit
@@ -57,6 +57,7 @@ android {
     // lives outside version control in local/ (see docs/HANDOFF.md); without it the build falls
     // back to this machine's debug key, which installs fresh but cannot update existing copies.
     val signingProps = rootProject.file("local/signing.properties")
+    val devKey = rootProject.file("signing/aerial-dev.keystore")
     signingConfigs {
         if (signingProps.exists()) {
             val p = Properties().apply { signingProps.inputStream().use { load(it) } }
@@ -67,6 +68,15 @@ android {
                 keyPassword = p.getProperty("keyPassword")
             }
         }
+        // 固定开发签名：所有机器都用仓库里的同一把钥匙，避免换机器/重装后签名不一致无法覆盖安装。
+        if (devKey.exists()) {
+            create("aerialDev") {
+                storeFile = devKey
+                storePassword = "android"
+                keyAlias = "androiddebugkey"
+                keyPassword = "android"
+            }
+        }
     }
 
     buildTypes {
@@ -74,7 +84,7 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            signingConfig = signingConfigs.findByName("aerial") ?: signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.findByName("aerial") ?: signingConfigs.findByName("aerialDev") ?: signingConfigs.getByName("debug")
         }
     }
 

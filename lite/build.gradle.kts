@@ -25,6 +25,7 @@ android {
 
     // Signed with the same key as Aerial (see app/build.gradle.kts and docs/HANDOFF.md).
     val signingProps = rootProject.file("local/signing.properties")
+    val devKey = rootProject.file("signing/aerial-dev.keystore")
     signingConfigs {
         if (signingProps.exists()) {
             val p = Properties().apply { signingProps.inputStream().use { load(it) } }
@@ -35,6 +36,14 @@ android {
                 keyPassword = p.getProperty("keyPassword")
             }
         }
+        if (devKey.exists()) {
+            create("aerialDev") {
+                storeFile = devKey
+                storePassword = "android"
+                keyAlias = "androiddebugkey"
+                keyPassword = "android"
+            }
+        }
     }
 
     buildTypes {
@@ -42,7 +51,7 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            signingConfig = signingConfigs.findByName("aerial") ?: signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.findByName("aerial") ?: signingConfigs.findByName("aerialDev") ?: signingConfigs.getByName("debug")
         }
     }
 
