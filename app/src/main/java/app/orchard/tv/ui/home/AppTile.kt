@@ -24,7 +24,8 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
@@ -112,6 +113,7 @@ import app.orchard.tv.ui.theme.Motion
 import app.orchard.tv.ui.theme.Type
 import app.orchard.tv.ui.components.DiagLayers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.PI
@@ -417,8 +419,8 @@ fun AppTile(
                 // focusing the tile first. The lift that ends a long press belongs to this tile's
                 // gesture, so it cannot choose the menu's first row. A drag that scrolls the grid
                 // cancels both.
-                .pointerInput(enabled) {
-                    if (!enabled) return@pointerInput
+                .pointerInput(enabled, dragEnabled) {
+                    if (!enabled || dragEnabled) return@pointerInput
                     detectTapGestures(
                         onPress = {
                             pressed = true
@@ -434,35 +436,82 @@ fun AppTile(
                             pressed = false
                             runCatching { focusRequester.requestFocus() }
                             Sounds.select()
-                            // 车机上能拖动换位，长按不再弹那个菜单（改名/换图标/隐藏去手机网页做）：
-                            // 弹窗会在拖起来的一瞬间冒出来，最烦的就是这个。
-                            if (!dragEnabled) longPress(bounds)
+                            longPress(bounds)
                         },
                     )
                 }
-                // 按住 0.5 秒后手指一移动就换位；换位时吃掉事件，tap 也就不会误开 app。
+                // Touch on a car screen: hold half a second, then move to reorder; hold without
+                // moving and lift to open the app menu (move / hide / uninstall). Dragging consumes
+                // its events so the lift does not turn into a tap.
                 .pointerInput(enabled, dragEnabled) {
                     if (!enabled || !dragEnabled) return@pointerInput
-                    detectDragGesturesAfterLongPress(
-                        onDragStart = {
-                            dragging = true
-                            dragged = Offset.Zero
-                            dragStartNow?.invoke()
-                        },
-                        onDrag = { change, amount ->
-                            change.consume()
-                            dragged += amount
-                            dragByNow?.invoke(dragged)
-                        },
-                        onDragEnd = {
-                            dragging = false
-                            dragEndNow?.invoke()
-                        },
-                        onDragCancel = {
-                            dragging = false
-                            dragEndNow?.invoke()
-                        },
-                    )
+                    val longPressTimeout = viewConfiguration.longPressTimeoutMillis
+                    val slop = viewConfiguration.touchSlop
+                    awaitEachGesture {
+                        val down = awaitFirstDown(requireUnconsumed = false)
+                        val pointerId = down.id
+                        var total = Offset.Zero
+                        var released = false
+                        pressed = true
+                        val result = withTimeoutOrNull<Boolean>(longPressTimeout) {
+                            while (true) {
+                                val event = awaitPointerEvent()
+                                val change = event.changes.firstOrNull { it.id == pointerId }
+                                    ?: return@withTimeoutOrNull false
+                                if (!change.pressed) {
+                                    released = true
+                                    return@withTimeoutOrNull false
+                                }
+                                total += change.position - change.previousPosition
+                                if (total.getDistance() > slop) return@withTimeoutOrNull false
+                            }
+                            @Suppress("UNREACHABLE_CODE")
+                            true
+                        }
+                        pressed = false
+                        if (result != null) {
+                            // Released or moved before the long press: a tap only on release.
+                            if (released) {
+                                runCatching { focusRequester.requestFocus() }
+                                Sounds.select()
+                                click(bounds)
+                            }
+                            return@awaitEachGesture
+                        }
+                        // Long press fired.
+                        runCatching { focusRequester.requestFocus() }
+                        Sounds.select()
+                        var dragStarted = false
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            val change = event.changes.firstOrNull { it.id == pointerId }
+                            if (change == null || !change.pressed) {
+                                if (dragStarted) {
+                                    dragging = false
+                                    dragEndNow?.invoke()
+                                } else if (change != null) {
+                                    longPress(bounds)
+                                }
+                                break
+                            }
+                            val delta = change.position - change.previousPosition
+                            total += delta
+                            if (!dragStarted) {
+                                if (total.getDistance() > slop) {
+                                    dragStarted = true
+                                    dragging = true
+                                    dragged = total
+                                    dragStartNow?.invoke()
+                                }
+                            } else {
+                                dragged += delta
+                            }
+                            if (dragStarted) {
+                                change.consume()
+                                dragByNow?.invoke(dragged)
+                            }
+                        }
+                    }
                 }
                 .focusProperties { if (rowEnd) right = FocusRequester.Cancel }
                 // The tile's name for a screen reader (TalkBack, issue #1476), whether or not it is
