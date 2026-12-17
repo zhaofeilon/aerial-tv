@@ -147,7 +147,7 @@ fun CarCenter(
                 .consumeTaps()
                 .background(
                     Brush.verticalGradient(
-                        listOf(Color(0xBA141A24), Color(0xD6090C12)),
+                        listOf(Color(0xDE121821), Color(0xF2080B11)),
                     ),
                 ),
         ) {
@@ -215,7 +215,7 @@ fun CarCenter(
                     BasicText("控制中心", style = Type.LargeTitle)
                     Spacer(Modifier.weight(1f))
                     BasicText(
-                        if (editing) "点选显示项，拖动已选卡片调整位置" else "下滑打开 · 右下胎压实时显示",
+                        if (editing) "点选显示项，拖动已选卡片调整位置" else "下滑打开 · 左下胎压实时显示",
                         style = Type.Caption.copy(color = SoftText),
                     )
                 }
@@ -227,7 +227,23 @@ fun CarCenter(
                         .weight(1f),
                     horizontalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
-                    // 左：车辆控制（扁平网格，无分类）
+                    // 左：系统开关 + 内存清理 + 胎压（三块竖排，胎压自适应剩余高度）
+                    Column(
+                        Modifier
+                            .width(274.dp)
+                            .fillMaxHeight(),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        SystemPanel()
+                        MemoryPanel(onWhitelist = { showWhitelist = true })
+                        TirePanel(
+                            Modifier
+                                .fillMaxWidth()
+                                .weight(1f),
+                        )
+                    }
+
+                    // 右：车辆控制（扁平网格，无分类）
                     Column(
                         Modifier
                             .weight(1f)
@@ -394,22 +410,6 @@ fun CarCenter(
                                 Spacer(Modifier.height(6.dp))
                             }
                         }
-                    }
-
-                    // 右：系统开关（WiFi/蓝牙/热点 + 能源模式）+ 下方胎压
-                    Column(
-                        Modifier
-                            .width(274.dp)
-                            .fillMaxHeight(),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        SystemPanel()
-                        MemoryPanel(onWhitelist = { showWhitelist = true })
-                        TirePanel(
-                            Modifier
-                                .fillMaxWidth()
-                                .weight(1f),
-                        )
                     }
                 }
             }
@@ -595,26 +595,27 @@ private fun MemoryPanel(onWhitelist: () -> Unit) {
     Column(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp))
+            .clip(RoundedCornerShape(18.dp))
             .background(GlassPanel)
-            .border(1.dp, PanelStroke, RoundedCornerShape(20.dp))
-            .padding(horizontal = 12.dp, vertical = 10.dp),
+            .border(1.dp, PanelStroke, RoundedCornerShape(18.dp))
+            .padding(horizontal = 10.dp, vertical = 8.dp),
     ) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            BasicText("内存清理", style = Type.Title)
-            Spacer(Modifier.weight(1f))
+        Row(
+            Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
             BasicText(
-                "$percent%",
-                style = Type.Callout.copy(color = if (percent >= 80) Color(0xFFFF6B6B) else SoftText),
+                "内存 ${percent}%",
+                style = Type.Callout.copy(color = if (percent >= 80) Color(0xFFFF6B6B) else Color.White),
+                maxLines = 1,
             )
-        }
-        Spacer(Modifier.height(6.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Spacer(Modifier.weight(1f))
             PanelAction(
-                text = if (cleaning) "清理中…" else "一键清理",
+                text = if (cleaning) "清理中…" else "清理",
                 primary = true,
                 enabled = !cleaning,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.width(64.dp),
             ) {
                 if (!cleaning) {
                     cleaning = true
@@ -631,12 +632,12 @@ private fun MemoryPanel(onWhitelist: () -> Unit) {
             PanelAction(
                 text = "白名单 $whitelistCount",
                 primary = false,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.width(88.dp),
                 onClick = onWhitelist,
             )
         }
         if (message != null) {
-            Spacer(Modifier.height(4.dp))
+            Spacer(Modifier.height(3.dp))
             BasicText(
                 message ?: "",
                 style = Type.Caption.copy(color = SoftText),
@@ -672,7 +673,7 @@ private fun PanelAction(
         Box(
             Modifier
                 .fillMaxWidth()
-                .height(34.dp)
+                .height(32.dp)
                 .clip(shape)
                 .background(bg)
                 .border(
@@ -830,13 +831,13 @@ private fun SystemPanel() {
     Column(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp))
+            .clip(RoundedCornerShape(18.dp))
             .background(GlassPanel)
-            .border(1.dp, PanelStroke, RoundedCornerShape(20.dp))
-            .padding(horizontal = 12.dp, vertical = 10.dp),
+            .border(1.dp, PanelStroke, RoundedCornerShape(18.dp))
+            .padding(horizontal = 10.dp, vertical = 8.dp),
     ) {
         BasicText("能源模式", style = Type.Caption.copy(color = SoftText))
-        Spacer(Modifier.height(5.dp))
+        Spacer(Modifier.height(4.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             EnergyPill(
                 "极限纯电",
@@ -863,7 +864,7 @@ private fun SystemPanel() {
                 energyMode = CarControl.ENERGY_FUEL_FIRST
             }
         }
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(8.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
             SystemRoundButton(Glyph.Wifi, "WiFi", wifi) {
                 val want = !SystemProbe.wifiOn(context)
@@ -920,14 +921,14 @@ private fun EnergyPill(
         Box(
             Modifier
                 .fillMaxWidth()
-                .height(36.dp)
-                .clip(RoundedCornerShape(18.dp))
+                .height(32.dp)
+                .clip(RoundedCornerShape(16.dp))
                 .background(bg)
                 .then(
                     when {
-                        state.focused -> Modifier.border(2.dp, Color(0x66FFFFFF), RoundedCornerShape(18.dp))
+                        state.focused -> Modifier.border(2.dp, Color(0x66FFFFFF), RoundedCornerShape(16.dp))
                         selected -> Modifier
-                        else -> Modifier.border(1.dp, Color(0x22FFFFFF), RoundedCornerShape(18.dp))
+                        else -> Modifier.border(1.dp, Color(0x22FFFFFF), RoundedCornerShape(16.dp))
                     },
                 )
                 .padding(horizontal = 4.dp),
@@ -962,10 +963,10 @@ private fun SystemRoundButton(
             tween(140, easing = Motion.EaseOut),
             label = "cc-round-bg",
         )
-        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(72.dp)) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(64.dp)) {
             Box(
                 Modifier
-                    .size(46.dp)
+                    .size(40.dp)
                     .clip(CircleShape)
                     .background(bg)
                     .border(
@@ -982,10 +983,10 @@ private fun SystemRoundButton(
                 GlyphIcon(
                     glyph,
                     if (on) Palette.OnFocus else Color(0xFFB8B8C0),
-                    21.dp,
+                    19.dp,
                 )
             }
-            Spacer(Modifier.height(4.dp))
+            Spacer(Modifier.height(2.dp))
             BasicText(
                 label,
                 maxLines = 1,
@@ -1019,10 +1020,10 @@ private fun TirePanel(modifier: Modifier = Modifier) {
     val reading = TirePressure.reading
     Column(
         modifier
-            .clip(RoundedCornerShape(20.dp))
+            .clip(RoundedCornerShape(18.dp))
             .background(GlassPanel)
-            .border(1.dp, PanelStroke, RoundedCornerShape(20.dp))
-            .padding(horizontal = 14.dp, vertical = 12.dp),
+            .border(1.dp, PanelStroke, RoundedCornerShape(18.dp))
+            .padding(horizontal = 12.dp, vertical = 9.dp),
     ) {
         Row(
             Modifier.fillMaxWidth(),
@@ -1033,25 +1034,25 @@ private fun TirePanel(modifier: Modifier = Modifier) {
             Spacer(Modifier.weight(1f))
             BasicText("实时", style = Type.Caption.copy(color = SoftText))
         }
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(8.dp))
 
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             TireCard("左前", 0, reading, Modifier.weight(1f))
             TireCard("右前", 1, reading, Modifier.weight(1f))
         }
         Box(
             Modifier
                 .fillMaxWidth()
-                .padding(vertical = 8.dp),
+                .padding(vertical = 5.dp),
             contentAlignment = Alignment.Center,
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Box(Modifier.width(34.dp).height(1.dp).background(Color(0x26FFFFFF)))
+                Box(Modifier.width(30.dp).height(1.dp).background(Color(0x26FFFFFF)))
                 BasicText("▲ 车头", style = Type.Caption.copy(color = SoftText))
-                Box(Modifier.width(34.dp).height(1.dp).background(Color(0x26FFFFFF)))
+                Box(Modifier.width(30.dp).height(1.dp).background(Color(0x26FFFFFF)))
             }
         }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             TireCard("左后", 2, reading, Modifier.weight(1f))
             TireCard("右后", 3, reading, Modifier.weight(1f))
         }
@@ -1105,19 +1106,19 @@ private fun TireCard(label: String, pos: Int, reading: TirePressure.Reading, mod
         low -> Palette.Orange
         else -> AccentBlue
     }
-    val shape = RoundedCornerShape(14.dp)
+    val shape = RoundedCornerShape(12.dp)
     Column(
         modifier
             .clip(shape)
             .background(if (leak || low) Color(0x26FF453A) else Color(0x12FFFFFF))
             .border(1.dp, if (leak || low) accent.copy(alpha = 0.75f) else Color(0x1FFFFFFF), shape)
-            .padding(horizontal = 10.dp, vertical = 9.dp),
+            .padding(horizontal = 8.dp, vertical = 6.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             Box(
                 Modifier
-                    .size(14.dp)
-                    .border(3.dp, if (leak || low) accent else SoftText, CircleShape),
+                    .size(12.dp)
+                    .border(2.5.dp, if (leak || low) accent else SoftText, CircleShape),
             )
             BasicText(label, style = Type.Caption.copy(color = SoftText))
             Spacer(Modifier.weight(1f))
@@ -1128,16 +1129,16 @@ private fun TireCard(label: String, pos: Int, reading: TirePressure.Reading, mod
                 )
             }
         }
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(3.dp))
         Row(verticalAlignment = Alignment.Bottom) {
             BasicText(
                 kpa?.let { String.format(Locale.US, "%.1f", it / 100f) } ?: "--",
-                style = Type.LargeTitle.copy(color = if (leak || low) accent else Color.White),
+                style = Type.Title.copy(fontSize = 22.sp, color = if (leak || low) accent else Color.White),
             )
             Spacer(Modifier.width(3.dp))
             BasicText(
                 "bar",
-                Modifier.padding(bottom = 3.dp),
+                Modifier.padding(bottom = 2.dp),
                 style = Type.Caption.copy(color = SoftText),
             )
         }
@@ -1148,7 +1149,7 @@ private fun TireCard(label: String, pos: Int, reading: TirePressure.Reading, mod
                 temp != null -> "$temp°C"
                 else -> "暂无数据"
             },
-            Modifier.padding(top = 2.dp),
+            Modifier.padding(top = 1.dp),
             style = Type.Caption.copy(color = SoftText),
         )
     }
