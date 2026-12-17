@@ -2,6 +2,7 @@ package app.orchard.tv.ui.cardesk
 
 import android.content.Context
 import android.content.Intent
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
@@ -64,6 +65,7 @@ import androidx.compose.ui.unit.sp
 import app.orchard.tv.cardesk.CarShortcut
 import app.orchard.tv.cardesk.CarShortcuts
 import app.orchard.tv.settings.AerialSettings
+import app.orchard.tv.system.AppFreezer
 import app.orchard.tv.system.CarControl
 import app.orchard.tv.system.LaunchFallback
 import app.orchard.tv.system.MemoryCleaner
@@ -108,6 +110,9 @@ fun CarCenter(
     var editing by remember { mutableStateOf(false) }
     var showWhitelist by remember { mutableStateOf(false) }
     var tick by remember { mutableIntStateOf(0) }
+    var adbRunning by remember { mutableStateOf(false) }
+    var adbMessage by remember { mutableStateOf<String?>(null) }
+    val actionScope = rememberCoroutineScope()
     BackHandler(enabled = visible) {
         if (showWhitelist) showWhitelist = false else onDismiss()
     }
@@ -172,18 +177,21 @@ fun CarCenter(
                         )
                     },
             )
-            Column(
+            Row(
                 Modifier
                     .fillMaxSize()
-                    .padding(horizontal = 24.dp, vertical = 14.dp),
+                    .padding(horizontal = 20.dp, vertical = 14.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                // 左上角一排：编辑/完成、桌面设置、返回，然后「控制中心」标题。
-                Row(
-                    Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                // 左侧竖排：编辑/完成、桌面设置、返回、一键ADB，以及编辑模式下的每行/全选/清空。
+                Column(
+                    Modifier
+                        .width(104.dp)
+                        .fillMaxHeight(),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    CenterPill(
+                    CenterSideButton(
                         text = if (editing) "完成" else "编辑",
                         glyph = if (editing) Glyph.Check else Glyph.Pencil,
                         active = editing,
@@ -195,38 +203,119 @@ fun CarCenter(
                             if (!editing) tick++
                         },
                     )
-                    CenterPill(
+                    CenterSideButton(
                         text = "桌面设置",
                         glyph = Glyph.Gear,
                         onClick = onSettings,
                     )
-                    CenterPill(
+                    CenterSideButton(
                         text = "返回",
                         glyph = Glyph.ChevronLeft,
                         onClick = onDismiss,
                     )
-                    Spacer(Modifier.width(6.dp))
-                    Box(
-                        Modifier
-                            .size(10.dp)
-                            .clip(CircleShape)
-                            .background(AccentBlue),
+                    CenterSideButton(
+                        text = if (adbRunning) "ADB中…" else "一键ADB",
+                        glyph = Glyph.Power,
+                        enabled = !adbRunning,
+                        onClick = {
+                            if (!adbRunning) {
+                                adbRunning = true
+                                adbMessage = null
+                                actionScope.launch {
+                                    val res = withContext(Dispatchers.IO) { AppFreezer.oneClickAdb(context) }
+                                    adbRunning = false
+                                    if (res.isSuccess) {
+                                        TirePressure.stop()
+                                        TirePressure.start()
+                                        adbMessage = "胎压/冻结授权完成"
+                                        runCatching { Toast.makeText(context, "ADB 授权成功：胎压可读，冻结可用", Toast.LENGTH_SHORT).show() }
+                                    } else {
+                                        adbMessage = res.exceptionOrNull()?.message ?: "ADB 执行失败"
+                                        runCatching { Toast.makeText(context, "ADB 执行失败：${adbMessage?.take(80)}", Toast.LENGTH_LONG).show() }
+                                    }
+                                    tick++
+                                }
+                            }
+                        },
                     )
-                    BasicText("控制中心", style = Type.LargeTitle)
-                    Spacer(Modifier.weight(1f))
-                    BasicText(
-                        if (editing) "点选显示项，拖动已选卡片调整位置" else "下滑打开 · 左下胎压实时显示",
-                        style = Type.Caption.copy(color = SoftText),
-                    )
+                    if (adbMessage != null) {
+                        BasicText(
+                            adbMessage ?: "",
+                            style = Type.Caption.copy(color = SoftText, textAlign = TextAlign.Center),
+                            maxLines = 3,
+                        )
+                    }
+                    if (editing) {
+                        Spacer(Modifier.height(2.dp))
+                        BasicText("每行数量", style = Type.Caption.copy(color = SoftText))
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            CenterMiniPill("−") {
+                                AerialSettings.chooseCarCenterColumns(AerialSettings.carCenterColumns - 1)
+                                tick++
+                            }
+                            BasicText(
+                                "${AerialSettings.carCenterColumns}",
+                                style = Type.Body.copy(color = Color.White),
+                            )
+                            CenterMiniPill("+") {
+                                AerialSettings.chooseCarCenterColumns(AerialSettings.carCenterColumns + 1)
+                                tick++
+                            }
+                        }
+                        CenterSideButton(
+                            text = "全选",
+                            glyph = Glyph.Check,
+                            onClick = {
+                                AerialSettings.updateCarCenterControls(CarShortcuts.ALL.map { it.id })
+                                tick++
+                            },
+                        )
+                        CenterSideButton(
+                            text = "清空",
+                            glyph = Glyph.Trash,
+                            onClick = {
+                                AerialSettings.updateCarCenterControls(emptyList())
+                                tick++
+                            },
+                        )
+                    }
                 }
-                Spacer(Modifier.height(10.dp))
 
-                Row(
+                // 右侧主区域：标题 + 系统/内存/胎压 + 车辆控制网格。
+                Column(
                     Modifier
-                        .fillMaxWidth()
-                        .weight(1f),
-                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                        .weight(1f)
+                        .fillMaxHeight(),
                 ) {
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Box(
+                            Modifier
+                                .size(10.dp)
+                                .clip(CircleShape)
+                                .background(AccentBlue),
+                        )
+                        BasicText("控制中心", style = Type.LargeTitle)
+                        Spacer(Modifier.weight(1f))
+                        BasicText(
+                            if (editing) "点选显示项，拖动已选卡片调整位置" else "下滑打开 · 左下胎压实时显示",
+                            style = Type.Caption.copy(color = SoftText),
+                        )
+                    }
+                    Spacer(Modifier.height(10.dp))
+
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .weight(1f),
+                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    ) {
                     // 左：系统开关 + 内存清理 + 胎压（三块竖排，胎压自适应剩余高度）
                     Column(
                         Modifier
@@ -267,43 +356,13 @@ fun CarCenter(
                                 style = Type.Caption.copy(color = SoftText),
                             )
                             Spacer(Modifier.weight(1f))
-                            BasicText("每行", style = Type.Caption.copy(color = SoftText))
-                            CenterMiniPill("−") {
-                                AerialSettings.chooseCarCenterColumns(columns - 1)
-                                tick++
-                            }
-                            BasicText(
-                                "$columns",
-                                style = Type.Body.copy(color = Color.White),
-                            )
-                            CenterMiniPill("+") {
-                                AerialSettings.chooseCarCenterColumns(columns + 1)
-                                tick++
-                            }
-                        }
-                        if (editing) {
-                            Row(
-                                Modifier
-                                    .fillMaxWidth()
-                                    .padding(top = 4.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            ) {
+                            if (editing) {
                                 BasicText(
-                                    "点按卡片勾选/取消，勾选的才显示；拖动已选卡片可调整位置。",
-                                    Modifier.weight(1f),
+                                    "点按勾选/取消 · 拖动已选卡片排序",
                                     style = Type.Caption.copy(color = SoftText),
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                 )
-                                CenterMiniPill("全选") {
-                                    AerialSettings.updateCarCenterControls(gridAll.map { it.id })
-                                    tick++
-                                }
-                                CenterMiniPill("清空") {
-                                    AerialSettings.updateCarCenterControls(emptyList())
-                                    tick++
-                                }
                             }
                         }
                         Spacer(Modifier.height(6.dp))
@@ -413,6 +472,7 @@ fun CarCenter(
                     }
                 }
             }
+            }
             if (showWhitelist) {
                 WhitelistDialog(onDismiss = { showWhitelist = false })
             }
@@ -456,6 +516,60 @@ private fun CenterPill(
         ) {
             if (glyph != null) GlyphIcon(glyph, Color.White, 15.dp)
             BasicText(text, style = Type.Body.copy(color = Color.White))
+        }
+    }
+}
+
+@Composable
+private fun CenterSideButton(
+    text: String,
+    glyph: Glyph? = null,
+    active: Boolean = false,
+    enabled: Boolean = true,
+    requester: FocusRequester? = null,
+    onClick: () -> Unit,
+) {
+    Pressable(
+        onClick = { if (enabled) onClick() },
+        modifier = Modifier.width(104.dp),
+        enabled = enabled,
+        focusRequester = requester,
+        focusedScale = 1.04f,
+        label = text,
+    ) { state ->
+        val shape = RoundedCornerShape(12.dp)
+        val bg = when {
+            !enabled -> Color(0x14FFFFFF)
+            state.focused -> Color(0x3DFFFFFF)
+            active -> Color(0x554FA3FF)
+            else -> Color(0x1FFFFFFF)
+        }
+        val stroke = when {
+            state.focused -> Color(0xB3FFFFFF)
+            active -> AccentBlue
+            else -> Color(0x26FFFFFF)
+        }
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .height(34.dp)
+                .clip(shape)
+                .background(bg)
+                .border(1.dp, stroke, shape)
+                .padding(horizontal = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center,
+        ) {
+            if (glyph != null) {
+                GlyphIcon(glyph, if (enabled) Color.White else SoftText, 14.dp)
+                Spacer(Modifier.width(4.dp))
+            }
+            BasicText(
+                text,
+                style = Type.Caption.copy(color = if (enabled) Color.White else SoftText, fontSize = 12.5.sp),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }

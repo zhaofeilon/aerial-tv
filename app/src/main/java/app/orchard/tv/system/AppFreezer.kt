@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
 import android.util.Base64
+import androidx.core.content.ContextCompat
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.InputStream
@@ -188,6 +189,23 @@ object AppFreezer {
             errs.append("; adbd: ").append(out.trim().take(160))
         }.onFailure { errs.append("; adbd: ").append(it.message ?: it.javaClass.simpleName) }
         return Result.failure(IllegalStateException(errs.toString()))
+    }
+
+    /**
+     * 控制中心「一键ADB」：通过 root 或本机 adbd 授予 READ_LOGS（查看胎压），
+     * 同时建立/确认 adbd 授权（之后冻结/解冻 APK 的 pm disable-user 也能走通）。
+     */
+    fun oneClickAdb(context: Context): Result<String> {
+        val pkg = context.packageName
+        val res = shellOnce(context, "pm grant $pkg android.permission.READ_LOGS")
+        val granted = runCatching {
+            ContextCompat.checkSelfPermission(context, android.Manifest.permission.READ_LOGS) == PackageManager.PERMISSION_GRANTED
+        }.getOrDefault(false)
+        return if (granted) {
+            Result.success("已授权 READ_LOGS：胎压可读，ADB 冻结功能可用")
+        } else {
+            Result.failure(IllegalStateException(res.exceptionOrNull()?.message ?: "命令已执行但未获得 READ_LOGS 权限"))
+        }
     }
 
     private fun exec(cmd: Array<String>, timeoutMs: Long): String {
