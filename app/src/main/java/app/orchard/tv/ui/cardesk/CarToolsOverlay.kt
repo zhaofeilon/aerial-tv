@@ -48,7 +48,7 @@ import app.orchard.tv.ui.theme.Type
 import app.orchard.tv.ui.wallpaper.latestBringIntoView
 
 /**
- * 「车机扩展」全屏设置面板：自动任务 / 车控快捷键 / 沉浸设置。
+ * 「车机扩展」全屏设置面板：自动任务 / 车控快捷键。
  * 从「个性化 → 车机扩展」进入，Back 或右上角「完成」返回个性化。
  */
 @Composable
@@ -104,7 +104,6 @@ fun CarToolsOverlay(
                     when (page) {
                         CarToolsPage.Tasks -> TasksPage()
                         CarToolsPage.Controls -> CarControlsPage()
-                        CarToolsPage.Immersive -> ImmersivePage()
                     }
                     Spacer(Modifier.height(16.dp))
                 }

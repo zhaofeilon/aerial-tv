@@ -82,7 +82,6 @@ import app.orchard.tv.wallpaper.Wallpapers
 import app.orchard.tv.system.BootOpen
 import app.orchard.tv.cardesk.CarShortcuts
 import app.orchard.tv.cardesk.TaskCenter
-import app.orchard.tv.cardesk.SystemBarsPolicy
 import app.orchard.tv.system.CecSwitch
 import app.orchard.tv.system.CarControl
 import app.orchard.tv.system.DiagLog
@@ -294,7 +293,6 @@ class MainActivity : ComponentActivity() {
         SourceLooks.init(this)
         AppNames.init(this)
         AerialSettings.init(this)
-        SystemBarsPolicy.reapply(this)
         TaskCenter.init(this)
         BluetoothLinkGuard.sync(this)
         NavVolumeGuard.sync(this)
@@ -378,7 +376,6 @@ class MainActivity : ComponentActivity() {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 snapshotFlow { vm.overlay == Overlay.None }.collect { atHome ->
                     applySystemBars(hideNav = !atHome)
-                    if (atHome) SystemBarsPolicy.reapply(this@MainActivity)
                 }
             }
         }
@@ -1100,9 +1097,8 @@ class MainActivity : ComponentActivity() {
     /** What onResume does once the user is unlocked; also run by a start that was locked before. */
     private fun resumeWork() {
         vm.resumed = true
-        // 回到桌面：系统栏按当前页面恢复，沉浸策略始终以 Aerial 设置为准重新写回。
+        // 回到桌面：系统栏按当前页面恢复。
         applySystemBars(hideNav = vm.overlay != Overlay.None)
-        SystemBarsPolicy.reapply(this)
         // Where a screen-on broadcast was missed: the screen's own state.
         vm.screenOff = getSystemService<PowerManager>()?.isInteractive == false
         CecSwitch.register(this)

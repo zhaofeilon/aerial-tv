@@ -65,8 +65,6 @@ import app.orchard.tv.apps.CustomIcons
 import app.orchard.tv.apps.SourceDevice
 import app.orchard.tv.apps.SourceLooks
 import app.orchard.tv.apps.Folder
-import app.orchard.tv.cardesk.ImmersiveMode
-import app.orchard.tv.cardesk.SystemBarsPolicy
 import app.orchard.tv.ui.components.Pressable
 import app.orchard.tv.ui.components.consumeTaps
 import app.orchard.tv.ui.components.dismissOnTap
@@ -140,7 +138,7 @@ fun MenuRow(
     }
 }
 
-private enum class MenuPage { Main, Rename, Device, Immersive }
+private enum class MenuPage { Main, Rename, Device }
 
 private val MenuWidth = 250.dp
 
@@ -173,8 +171,6 @@ fun AppMenu(
     val shownApp = rememberLatest(app) ?: return
     val shownAnchor = rememberLatest(anchor) ?: Rect.Zero
     val context = LocalContext.current
-    val appPkg = shownApp.packageName
-    var immMode by remember(shownApp.key, visible) { mutableStateOf(SystemBarsPolicy.appMode(context, appPkg)) }
     val first = remember { FocusRequester() }
     var origin by remember { mutableStateOf(TransformOrigin.Center) }
     val scroll = rememberScrollState()
@@ -232,7 +228,6 @@ fun AppMenu(
                     MenuPage.Main -> shownApp.label
                     MenuPage.Rename -> stringResource(R.string.menu_rename_folder)
                     MenuPage.Device -> stringResource(R.string.menu_source_device)
-                    MenuPage.Immersive -> "沉浸模式"
                 }
                 BasicText(
                     title, style = Type.Headline, maxLines = 1, overflow = TextOverflow.Ellipsis,
@@ -265,10 +260,7 @@ fun AppMenu(
                                 if (customIcon) {
                                     MenuRow(Glyph.Photo, stringResource(R.string.menu_reset_icon), { onResetIcon(shownApp.key) })
                                 }
-                                if (shownApp.shortcut == null && shownApp.carAction == null) {
-                                    MenuRow(Glyph.Cast, "沉浸模式", { page = MenuPage.Immersive }, trailing = "${immMode.label} ›")
-                                }
-                                if (shownApp.shortcut == null && shownApp.carAction == null) MenuRow(Glyph.Info, stringResource(R.string.menu_info), { onInfo(shownApp.key) })
+                                                                if (shownApp.shortcut == null && shownApp.carAction == null) MenuRow(Glyph.Info, stringResource(R.string.menu_info), { onInfo(shownApp.key) })
                             }
                             // What the TV starts on, for homes that switch it on to watch television.
                             val boots = shownApp.source?.let { it.id == AerialSettings.bootSource } ?: (shownApp.key == AerialSettings.bootApp)
@@ -296,29 +288,6 @@ fun AppMenu(
                                 { source?.let { onSourceDevice(it.id, device) } },
                                 focusRequester = if (i == 0) first else null,
                                 trailing = if (device == null) stringResource(R.string.menu_source_plain) else null,
-                            )
-                        }
-                    }
-                    MenuPage.Immersive -> {
-                        // 单个应用的沉浸模式：Default 清除覆盖、跟随全局设置。
-                        for ((i, mode) in ImmersiveMode.entries.withIndex()) {
-                            MenuRow(
-                                if (mode == immMode) Glyph.Check else Glyph.Cast,
-                                mode.label,
-                                {
-                                    val ok = SystemBarsPolicy.setAppMode(context, appPkg, mode)
-                                    immMode = mode
-                                    runCatching {
-                                        android.widget.Toast.makeText(
-                                            context,
-                                            if (ok) "已设置：${shownApp.label} · ${mode.label}"
-                                            else "写入失败：请用 adb 授予 WRITE_SECURE_SETTINGS",
-                                            android.widget.Toast.LENGTH_SHORT,
-                                        ).show()
-                                    }
-                                },
-                                focusRequester = if (i == 0) first else null,
-                                trailing = if (mode == ImmersiveMode.Default) "跟随全局" else null,
                             )
                         }
                     }

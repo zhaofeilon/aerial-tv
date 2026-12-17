@@ -361,9 +361,6 @@ fun WallpaperSheet(
                     SettingRow(R.string.st_cardesk_controls, stringResource(R.string.st_cardesk_controls_hint), note) {
                         ActionChip("进入", Glyph.ChevronRight, onClick = { onCarTools(app.orchard.tv.cardesk.CarToolsPage.Controls) })
                     }
-                    SettingRow(R.string.st_cardesk_immersive, stringResource(R.string.st_cardesk_immersive_hint), note) {
-                        ActionChip("进入", Glyph.ChevronRight, onClick = { onCarTools(app.orchard.tv.cardesk.CarToolsPage.Immersive) })
-                    }
                 }
                 Spacer(Modifier.height(10.dp))
                 Group { note ->

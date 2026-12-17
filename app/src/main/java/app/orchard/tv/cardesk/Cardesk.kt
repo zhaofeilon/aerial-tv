@@ -7,7 +7,6 @@ import android.content.SharedPreferences
 enum class CarToolsPage(val title: String) {
     Tasks("自动任务"),
     Controls("车控快捷键"),
-    Immersive("沉浸设置"),
 }
 
 /** CarDesk 迁移功能的私有偏好文件（不动 Aerial 的 settings 文件）。 */
