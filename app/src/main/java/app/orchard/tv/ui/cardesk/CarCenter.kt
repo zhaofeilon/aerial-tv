@@ -24,9 +24,12 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -63,6 +66,7 @@ import app.orchard.tv.cardesk.CarShortcuts
 import app.orchard.tv.settings.AerialSettings
 import app.orchard.tv.system.CarControl
 import app.orchard.tv.system.LaunchFallback
+import app.orchard.tv.system.MemoryCleaner
 import app.orchard.tv.system.SystemProbe
 import app.orchard.tv.system.TirePressure
 import app.orchard.tv.ui.components.Pressable
@@ -72,8 +76,10 @@ import app.orchard.tv.ui.theme.GlyphIcon
 import app.orchard.tv.ui.theme.Motion
 import app.orchard.tv.ui.theme.Palette
 import app.orchard.tv.ui.theme.Type
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.util.Locale
 
 private val TileH = 62.dp
@@ -98,10 +104,13 @@ fun CarCenter(
     onDismiss: () -> Unit,
     onSettings: () -> Unit,
 ) {
-    BackHandler(enabled = visible, onBack = onDismiss)
     val context = LocalContext.current
     var editing by remember { mutableStateOf(false) }
+    var showWhitelist by remember { mutableStateOf(false) }
     var tick by remember { mutableIntStateOf(0) }
+    BackHandler(enabled = visible) {
+        if (showWhitelist) showWhitelist = false else onDismiss()
+    }
     val firstFocus = remember { FocusRequester() }
     val scroll = rememberScrollState()
     var draggingId by remember { mutableStateOf<String?>(null) }
@@ -395,6 +404,7 @@ fun CarCenter(
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         SystemPanel()
+                        MemoryPanel(onWhitelist = { showWhitelist = true })
                         TirePanel(
                             Modifier
                                 .fillMaxWidth()
@@ -402,6 +412,9 @@ fun CarCenter(
                         )
                     }
                 }
+            }
+            if (showWhitelist) {
+                WhitelistDialog(onDismiss = { showWhitelist = false })
             }
         }
     }
@@ -555,6 +568,233 @@ private fun CenterTile(
                     if (picked) AccentBlue else SoftText,
                     if (compact) 12.dp else 14.dp,
                 )
+            }
+        }
+    }
+}
+
+/**
+ * 右侧内存清理面板：显示内存占用 + 一键清理（应用管家·车机模式）+ 清理白名单设置。
+ */
+@Composable
+private fun MemoryPanel(onWhitelist: () -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var percent by remember { mutableStateOf(MemoryCleaner.memoryPercent(context)) }
+    var cleaning by remember { mutableStateOf(false) }
+    var message by remember { mutableStateOf<String?>(null) }
+    val whitelistCount = AerialSettings.memoryCleanWhitelist.size
+
+    LaunchedEffect(Unit) {
+        while (true) {
+            percent = MemoryCleaner.memoryPercent(context)
+            delay(2000)
+        }
+    }
+
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(20.dp))
+            .background(GlassPanel)
+            .border(1.dp, PanelStroke, RoundedCornerShape(20.dp))
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+    ) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            BasicText("内存清理", style = Type.Title)
+            Spacer(Modifier.weight(1f))
+            BasicText(
+                "$percent%",
+                style = Type.Callout.copy(color = if (percent >= 80) Color(0xFFFF6B6B) else SoftText),
+            )
+        }
+        Spacer(Modifier.height(6.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            PanelAction(
+                text = if (cleaning) "清理中…" else "一键清理",
+                primary = true,
+                enabled = !cleaning,
+                modifier = Modifier.weight(1f),
+            ) {
+                if (!cleaning) {
+                    cleaning = true
+                    message = null
+                    val snapshot = AerialSettings.memoryCleanWhitelist
+                    scope.launch {
+                        val res = withContext(Dispatchers.IO) { MemoryCleaner.clean(context, snapshot) }
+                        cleaning = false
+                        percent = res.percent
+                        message = res.message
+                    }
+                }
+            }
+            PanelAction(
+                text = "白名单 $whitelistCount",
+                primary = false,
+                modifier = Modifier.weight(1f),
+                onClick = onWhitelist,
+            )
+        }
+        if (message != null) {
+            Spacer(Modifier.height(4.dp))
+            BasicText(
+                message ?: "",
+                style = Type.Caption.copy(color = SoftText),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+@Composable
+private fun PanelAction(
+    text: String,
+    primary: Boolean,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    onClick: () -> Unit,
+) {
+    Pressable(
+        onClick = { if (enabled) onClick() },
+        modifier = modifier,
+        focusedScale = 1.03f,
+        label = text,
+    ) { state ->
+        val shape = RoundedCornerShape(16.dp)
+        val bg = when {
+            !enabled -> Color(0x14FFFFFF)
+            state.focused -> Palette.Focus
+            primary -> AccentBlue.copy(alpha = 0.85f)
+            else -> Color(0x1FFFFFFF)
+        }
+        val fg = if (state.focused) Palette.OnFocus else Color.White
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(34.dp)
+                .clip(shape)
+                .background(bg)
+                .border(
+                    1.dp,
+                    if (state.focused) Color(0xB3FFFFFF) else Color(0x22FFFFFF),
+                    shape,
+                ),
+            contentAlignment = Alignment.Center,
+        ) {
+            BasicText(text, style = Type.Caption.copy(color = fg), maxLines = 1)
+        }
+    }
+}
+
+@Composable
+private fun WhitelistDialog(onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    var apps by remember { mutableStateOf<List<MemoryCleaner.AppItem>>(emptyList()) }
+    val selected = AerialSettings.memoryCleanWhitelist
+    LaunchedEffect(Unit) {
+        apps = withContext(Dispatchers.IO) { MemoryCleaner.whitelistCandidates(context) }
+    }
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(Color.Black.copy(alpha = 0.58f))
+            .consumeTaps(),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(
+            Modifier
+                .width(620.dp)
+                .heightIn(max = 560.dp)
+                .clip(RoundedCornerShape(24.dp))
+                .background(Color(0xF01A202B))
+                .border(1.dp, PanelStroke, RoundedCornerShape(24.dp))
+                .padding(20.dp),
+        ) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    BasicText("清理白名单", style = Type.LargeTitle)
+                    BasicText(
+                        "勾选的应用在内存清理时不会被关闭（已选 ${selected.size} 个）",
+                        style = Type.Caption.copy(color = SoftText),
+                        modifier = Modifier.padding(top = 2.dp),
+                    )
+                }
+                CenterPill("完成", Glyph.Check, onClick = onDismiss)
+            }
+            Spacer(Modifier.height(12.dp))
+            if (apps.isEmpty()) {
+                BasicText(
+                    "正在读取应用列表…",
+                    style = Type.Callout.copy(color = SoftText),
+                    modifier = Modifier.padding(vertical = 24.dp),
+                )
+            } else {
+                LazyColumn(
+                    Modifier
+                        .fillMaxWidth()
+                        .weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    items(apps, key = { it.packageName }) { app ->
+                        val checked = app.packageName in selected
+                        Pressable(
+                            onClick = { AerialSettings.toggleMemoryCleanWhitelist(app.packageName) },
+                            focusedScale = 1.02f,
+                            label = app.label,
+                        ) { state ->
+                            val rowBg = when {
+                                state.focused -> Palette.Focus
+                                checked -> Color(0x224FA3FF)
+                                else -> Color(0x0FFFFFFF)
+                            }
+                            val fg = if (state.focused) Palette.OnFocus else Color.White
+                            Row(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(rowBg)
+                                    .border(
+                                        1.dp,
+                                        if (checked) AccentBlue.copy(alpha = 0.7f) else Color(0x14FFFFFF),
+                                        RoundedCornerShape(10.dp),
+                                    )
+                                    .padding(horizontal = 12.dp, vertical = 9.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                Box(
+                                    Modifier
+                                        .size(20.dp)
+                                        .clip(RoundedCornerShape(6.dp))
+                                        .background(if (checked) AccentBlue else Color.Transparent)
+                                        .border(
+                                            1.5.dp,
+                                            if (checked) AccentBlue else Color(0x66FFFFFF),
+                                            RoundedCornerShape(6.dp),
+                                        ),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    if (checked) GlyphIcon(Glyph.Check, Color.White, 14.dp)
+                                }
+                                BasicText(
+                                    app.label,
+                                    Modifier.weight(1f),
+                                    style = Type.Body.copy(color = fg),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                BasicText(
+                                    app.packageName,
+                                    style = Type.Caption.copy(color = if (state.focused) Palette.OnFocus.copy(alpha = 0.6f) else SoftText),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.width(190.dp),
+                                )
+                            }
+                        }
+                    }
+                }
             }
         }
     }

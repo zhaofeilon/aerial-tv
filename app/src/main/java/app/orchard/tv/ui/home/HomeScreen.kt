@@ -1225,11 +1225,17 @@ fun HomeScreen(
             onDismiss = { vm.overlay = Overlay.Wallpaper(WallpaperFocus.HiddenApps) },
         )
 
+        // 打开桌面设置/冻结列表时刷新已冻结应用，避免外部冻结后列表不更新。
+        LaunchedEffect(overlay) {
+            if (overlay is Overlay.Wallpaper || overlay is Overlay.FrozenApps) vm.refreshFrozenApps()
+        }
+
         FrozenAppsSheet(
             visible = overlay is Overlay.FrozenApps,
             apps = vm.frozenApps,
             onUnfreeze = { pkg -> vm.unfreezeApp(pkg) },
             onDismiss = { vm.overlay = Overlay.Wallpaper() },
+            onRefresh = { vm.refreshFrozenApps() },
         )
 
         WallpaperSheet(

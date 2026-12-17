@@ -82,6 +82,7 @@ import app.orchard.tv.ui.theme.Motion
 import app.orchard.tv.ui.theme.Palette
 import app.orchard.tv.ui.theme.Type
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 
@@ -379,9 +380,20 @@ fun FrozenAppsSheet(
     apps: List<AppFreezer.Frozen>,
     onUnfreeze: (String) -> Unit,
     onDismiss: () -> Unit,
+    onRefresh: () -> Unit = {},
 ) {
     val first = remember { FocusRequester() }
     BackHandler(enabled = visible, onBack = onDismiss)
+    // 打开时立刻刷新，并每 1.5 秒检查一次：别的软件刚冻结的应用也会及时出现在这里。
+    LaunchedEffect(visible) {
+        if (visible) {
+            onRefresh()
+            while (true) {
+                delay(1500)
+                onRefresh()
+            }
+        }
+    }
     LaunchedEffect(visible, apps.size) {
         if (visible && apps.isNotEmpty()) {
             withFrameNanos { }

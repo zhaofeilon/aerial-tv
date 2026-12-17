@@ -41,10 +41,18 @@ object AppFreezer {
     private const val KEY_LIST = "frozen"
 
     fun isFrozen(context: Context, pkg: String): Boolean {
-        val state = runCatching { context.packageManager.getApplicationEnabledSetting(pkg) }.getOrNull() ?: return false
-        return state == PackageManager.COMPONENT_ENABLED_STATE_DISABLED_USER ||
+        val pm = context.packageManager
+        val state = runCatching { pm.getApplicationEnabledSetting(pkg) }.getOrNull()
+        if (state == PackageManager.COMPONENT_ENABLED_STATE_DISABLED_USER ||
             state == PackageManager.COMPONENT_ENABLED_STATE_DISABLED ||
             state == PackageManager.COMPONENT_ENABLED_STATE_DISABLED_UNTIL_USED
+        ) return true
+        // 另一种冻结方式：挂起（pm suspend），图标仍在但无法启动。
+        if (Build.VERSION.SDK_INT >= 29) {
+            val suspended = runCatching { pm.isPackageSuspended(pkg) }.getOrDefault(false)
+            if (suspended) return true
+        }
+        return false
     }
 
     /** 已冻结应用列表：优先读记录（即使系统查询不含禁用包），再补查系统里处于停用状态的包。 */
@@ -59,12 +67,19 @@ object AppFreezer {
             val label = item.substring(i + 1)
             if (isFrozen(context, pkg)) out[pkg] = label
         }
-        val installed = runCatching { pm.getInstalledApplications(PackageManager.MATCH_DISABLED_COMPONENTS) }.getOrNull().orEmpty()
-        for (ai in installed) {
-            val pkg = ai.packageName ?: continue
-            if (pkg == context.packageName || out.containsKey(pkg) || !isFrozen(context, pkg)) continue
-            val label = runCatching { pm.getApplicationLabel(ai).toString() }.getOrNull() ?: pkg
-            out[pkg] = label
+        // 其他管理软件可能用不同方式冻结（停用/禁用/挂起），多个标志都查一遍，避免漏掉。
+        val flagsList = intArrayOf(
+            PackageManager.MATCH_DISABLED_COMPONENTS,
+            PackageManager.MATCH_DISABLED_COMPONENTS or PackageManager.MATCH_UNINSTALLED_PACKAGES,
+        )
+        for (flags in flagsList) {
+            val installed = runCatching { pm.getInstalledApplications(flags) }.getOrNull().orEmpty()
+            for (ai in installed) {
+                val pkg = ai.packageName ?: continue
+                if (pkg == context.packageName || out.containsKey(pkg) || !isFrozen(context, pkg)) continue
+                val label = runCatching { pm.getApplicationLabel(ai).toString() }.getOrNull() ?: pkg
+                out[pkg] = label
+            }
         }
         // 清理已经解冻或卸载的记录
         val valid = out.entries.map { "${it.key}|${it.value}" }.toSet()
@@ -117,7 +132,8 @@ object AppFreezer {
         val shellCmd = if (wantFrozen) {
             "pm disable-user --user 0 $pkg"
         } else {
-            "pm enable --user 0 $pkg"
+            // 兼容其他软件用 pm disable / pm suspend 做的冻结。
+            "pm enable --user 0 $pkg; pm unsuspend --user 0 $pkg"
         }
 
         // 2) root
@@ -142,6 +158,23 @@ object AppFreezer {
         return Result.failure(IllegalStateException(
             "${if (wantFrozen) "冻结" else "解冻"}失败：没有系统权限，root 与本机 adbd 均不可用（$adbError）",
         ))
+    }
+
+    /** 执行一条 shell 命令（root 或本机 adbd），要求退出码为 0 才视为成功。阻塞调用。 */
+    fun shellOnce(context: Context, cmd: String): Result<String> {
+        val wrapped = "$cmd 2>&1; echo __RC=$?"
+        val errs = StringBuilder()
+        runCatching {
+            val out = exec(arrayOf("su", "-c", wrapped), 8000)
+            if (out.contains("__RC=0")) return Result.success(out)
+            errs.append("su: ").append(out.trim().take(160))
+        }.onFailure { errs.append("su: ").append(it.message ?: it.javaClass.simpleName) }
+        runCatching {
+            val out = adbShell(context, wrapped)
+            if (out.contains("__RC=0")) return Result.success(out)
+            errs.append("; adbd: ").append(out.trim().take(160))
+        }.onFailure { errs.append("; adbd: ").append(it.message ?: it.javaClass.simpleName) }
+        return Result.failure(IllegalStateException(errs.toString()))
     }
 
     private fun exec(cmd: Array<String>, timeoutMs: Long): String {

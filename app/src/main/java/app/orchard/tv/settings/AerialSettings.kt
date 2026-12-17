@@ -243,6 +243,9 @@ object AerialSettings {
     /** 下滑控制中心每行显示几个车控（2–8，默认 4）。 */
     var carCenterColumns by mutableStateOf(4); private set
 
+    /** 内存清理白名单（清理时不会关闭这些应用）。 */
+    var memoryCleanWhitelist by mutableStateOf<Set<String>>(emptySet()); private set
+
     /** 下滑控制中心浮动面板的位置，0=靠左/上，0.5=居中，1=靠右/下。 */
     var carCenterPosX by mutableStateOf(0.5f); private set
     var carCenterPosY by mutableStateOf(0.5f); private set
@@ -394,6 +397,7 @@ object AerialSettings {
             it.isNotEmpty() && CarShortcuts.byId(it) != null
         } ?: CarShortcuts.DEFAULT_DESKTOP
         val order = CarShortcuts.ALL.map { it.id }
+        memoryCleanWhitelist = prefs.getStringSet("memory_clean_whitelist", emptySet())?.toSet() ?: emptySet()
         carCenterColumns = prefs.getInt("car_center_columns", 4).coerceIn(2, 8)
         carCenterPosX = prefs.getFloat("car_center_pos_x", 0.5f).coerceIn(0f, 1f)
         carCenterPosY = prefs.getFloat("car_center_pos_y", 0.5f).coerceIn(0f, 1f)
@@ -578,6 +582,12 @@ object AerialSettings {
         val next = ids.filter { it in valid }.distinct()
         carCenterControls = next
         app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putString("car_center_controls_v2", next.joinToString(",")) }
+    }
+
+    fun toggleMemoryCleanWhitelist(pkg: String) {
+        val next = if (pkg in memoryCleanWhitelist) memoryCleanWhitelist - pkg else memoryCleanWhitelist + pkg
+        memoryCleanWhitelist = next
+        app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putStringSet("memory_clean_whitelist", next) }
     }
 
     fun chooseCarCenterColumns(n: Int) {
