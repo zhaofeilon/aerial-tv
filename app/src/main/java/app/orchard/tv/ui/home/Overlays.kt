@@ -152,7 +152,6 @@ fun AppMenu(
     inFolder: Boolean,
     /** The folders on Home, for Move to Folder. */
     folders: List<Folder>,
-    onMove: (String) -> Unit,
     onHide: (String) -> Unit,
     onInfo: (String) -> Unit,
     onUninstall: (String) -> Unit,
@@ -239,15 +238,19 @@ fun AppMenu(
                 when (page) {
                     MenuPage.Main -> when {
                         folder != null -> {
-                            MenuRow(Glyph.Move, stringResource(R.string.menu_move), { onMove(shownApp.key) }, focusRequester = first)
-                            MenuRow(Glyph.Pencil, stringResource(R.string.menu_rename_folder), { page = MenuPage.Rename }, trailing = "›")
+                            MenuRow(Glyph.Pencil, stringResource(R.string.menu_rename_folder), { page = MenuPage.Rename }, focusRequester = first, trailing = "›")
                             MenuRow(Glyph.Folder, stringResource(R.string.menu_ungroup), { onUngroup(folder.id) })
                         }
                         else -> {
                             // In a folder too: its apps keep an order of their own (issue #1344).
-                            MenuRow(Glyph.Move, stringResource(R.string.menu_move), { onMove(shownApp.key) }, focusRequester = first)
-                            if (inFolder) MenuRow(Glyph.Folder, stringResource(R.string.menu_out_of_folder), { onOutOfFolder(shownApp.key) })
-                            MenuRow(Glyph.Folder, stringResource(R.string.menu_to_folder), { page = MenuPage.Folders }, trailing = "›")
+                            if (inFolder) MenuRow(Glyph.Folder, stringResource(R.string.menu_out_of_folder), { onOutOfFolder(shownApp.key) }, focusRequester = first)
+                            MenuRow(
+                                Glyph.Folder,
+                                stringResource(R.string.menu_to_folder),
+                                { page = MenuPage.Folders },
+                                focusRequester = if (inFolder) null else first,
+                                trailing = "›",
+                            )
                             if (shownApp.source != null) {
                                 // A pinned TV input: no app info or uninstall, and "remove" unpins it.
                                 MenuRow(Glyph.Input, stringResource(R.string.menu_source_device), { page = MenuPage.Device }, trailing = "›")

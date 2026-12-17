@@ -1213,7 +1213,6 @@ fun HomeScreen(
             anchor = menu?.anchor,
             inFolder = menu?.inFolder != null,
             folders = vm.folders(),
-            onMove = { vm.startMove(it, menu?.inFolder) },
             onHide = { key ->
                 closeMenu()
                 vm.hide(key)
