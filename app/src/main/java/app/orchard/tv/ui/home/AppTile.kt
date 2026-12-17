@@ -1,6 +1,7 @@
 package app.orchard.tv.ui.home
 
 import android.graphics.BitmapShader
+import android.os.SystemClock
 import android.graphics.BlurMaskFilter
 import android.graphics.ComposeShader
 import android.graphics.LinearGradient
@@ -440,64 +441,53 @@ fun AppTile(
                         },
                     )
                 }
-                // Touch on a car screen: hold half a second, then move to reorder; hold without
-                // moving and lift to open the app menu (move / hide / uninstall). Dragging consumes
-                // its events so the lift does not turn into a tap.
+                // Touch on a car screen: 长按约 350ms 后松手打开 App 菜单；长按后移动则换位。
+                // 车机触摸屏抖动大，长按判定允许 32dp 位移，拖动阈值 12dp，避免稍微一动就被取消。
                 .pointerInput(enabled, dragEnabled) {
                     if (!enabled || !dragEnabled) return@pointerInput
-                    val longPressTimeout = viewConfiguration.longPressTimeoutMillis
-                    val slop = viewConfiguration.touchSlop
+                    val longPressMs = 350L
+                    val cancelSlop = 32.dp.toPx()
+                    val dragSlop = 12.dp.toPx()
                     awaitEachGesture {
                         val down = awaitFirstDown(requireUnconsumed = false)
                         val pointerId = down.id
                         var total = Offset.Zero
                         var released = false
-                        pressed = true
-                        val result = withTimeoutOrNull<Boolean>(longPressTimeout) {
-                            while (true) {
-                                val event = awaitPointerEvent()
-                                val change = event.changes.firstOrNull { it.id == pointerId }
-                                    ?: return@withTimeoutOrNull false
-                                if (!change.pressed) {
-                                    released = true
-                                    return@withTimeoutOrNull false
-                                }
-                                total += change.position - change.previousPosition
-                                if (total.getDistance() > slop) return@withTimeoutOrNull false
-                            }
-                            @Suppress("UNREACHABLE_CODE")
-                            true
-                        }
-                        pressed = false
-                        if (result != null) {
-                            // Released or moved before the long press: a tap only on release.
-                            if (released) {
-                                runCatching { focusRequester.requestFocus() }
-                                Sounds.select()
-                                click(bounds)
-                            }
-                            return@awaitEachGesture
-                        }
-                        // Long press fired.
-                        runCatching { focusRequester.requestFocus() }
-                        Sounds.select()
+                        var longPressed = false
+                        var cancelled = false
                         var dragStarted = false
+                        var dragged = Offset.Zero
+                        pressed = true
+                        val downAt = SystemClock.uptimeMillis()
                         while (true) {
-                            val event = awaitPointerEvent()
-                            val change = event.changes.firstOrNull { it.id == pointerId }
-                            if (change == null || !change.pressed) {
-                                if (dragStarted) {
-                                    dragging = false
-                                    dragEndNow?.invoke()
-                                } else if (change != null) {
-                                    longPress(bounds)
+                            if (!longPressed) {
+                                val elapsed = SystemClock.uptimeMillis() - downAt
+                                if (elapsed >= longPressMs) {
+                                    longPressed = true
+                                    pressed = false
+                                    runCatching { focusRequester.requestFocus() }
+                                    Sounds.select()
                                 }
+                            }
+                            val wait = if (longPressed) 30L else (longPressMs - (SystemClock.uptimeMillis() - downAt)).coerceAtLeast(16L)
+                            val event = withTimeoutOrNull(wait) { awaitPointerEvent() }
+                            if (event == null) continue
+                            val change = event.changes.firstOrNull { it.id == pointerId } ?: break
+                            if (!change.pressed) {
+                                released = true
                                 break
                             }
                             val delta = change.position - change.previousPosition
                             total += delta
+                            if (!longPressed) {
+                                if (total.getDistance() > cancelSlop) {
+                                    cancelled = true
+                                    break
+                                }
+                                continue
+                            }
                             if (!dragStarted) {
-                                if (total.getDistance() > slop) {
+                                if (total.getDistance() > dragSlop) {
                                     dragStarted = true
                                     dragging = true
                                     dragged = total
@@ -509,6 +499,19 @@ fun AppTile(
                             if (dragStarted) {
                                 change.consume()
                                 dragByNow?.invoke(dragged)
+                            }
+                        }
+                        pressed = false
+                        if (dragStarted) {
+                            dragging = false
+                            dragEndNow?.invoke()
+                        } else if (released && !cancelled) {
+                            if (longPressed) {
+                                longPress(bounds)
+                            } else {
+                                runCatching { focusRequester.requestFocus() }
+                                Sounds.select()
+                                click(bounds)
                             }
                         }
                     }
