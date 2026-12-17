@@ -15,6 +15,10 @@
     <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
     <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30" />
     <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />
+    <!-- 控制中心胎压卡片读取车机 logcat zza 标签的 TPMSBean；可用 adb 授予：
+         adb shell pm grant app.orchard.tv android.permission.READ_LOGS -->
+    <uses-permission android:name="android.permission.READ_LOGS"
+        tools:ignore="ProtectedPermissions" />
     <!-- Only to read the Wi-Fi network name. Granted over adb by tools/install.sh, never prompted. -->
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"
         tools:ignore="CoarseFineLocation" />

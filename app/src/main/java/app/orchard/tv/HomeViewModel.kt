@@ -69,6 +69,8 @@ sealed interface Overlay {
     data class Wallpaper(val focus: WallpaperFocus = WallpaperFocus.Default) : Overlay
     /** CarDesk 迁移来的车机扩展设置：自动任务 / 车控快捷键 / Dock 与导航栏。 */
     data class CarTools(val page: app.orchard.tv.cardesk.CarToolsPage = app.orchard.tv.cardesk.CarToolsPage.Tasks) : Overlay
+    /** 主屏幕下滑打开的 CarDesk 风格控制中心：左侧可编辑车控 + 右侧胎压。 */
+    data object CarCenter : Overlay
     data class Pin(val mode: PinMode, val onDone: () -> Unit) : Overlay
     /** Setting up Kids and Elders mode (Restricted), from Personalize. */
     data object Kids : Overlay

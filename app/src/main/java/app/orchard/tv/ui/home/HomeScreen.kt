@@ -86,6 +86,7 @@ import app.orchard.tv.ui.control.ControlCenter
 import app.orchard.tv.ui.wallpaper.SheetCovers
 import app.orchard.tv.ui.wallpaper.WallpaperSheet
 import app.orchard.tv.ui.cardesk.CarToolsOverlay
+import app.orchard.tv.ui.cardesk.CarCenter
 import app.orchard.tv.cardesk.CarToolsPage
 import app.orchard.tv.wallpaper.AerialFormats
 import app.orchard.tv.wallpaper.ScreensaverMode
@@ -645,17 +646,11 @@ fun HomeScreen(
         // With every name shown, the top row's go on its glass plate, which grows to hold them.
         val plateNames = AerialSettings.showAllNames && hasPlate
         val peek = AerialSettings.peekNextRow && !fillGrid
-        val largeClock = AerialSettings.largeClock
-        val clockRightNow = AerialSettings.clockRight
-        // Control Center's corner is the pill's; the small clock and the large one go to the other.
-        val ccLeftNow = AerialSettings.ccLeft
-        // A screen that draws its own bar over Aerial (a car head unit's climate strip): the grid
-        // is laid out on a canvas that stops above it, as if the screen were that much shorter, so
-        // the names under the top row clear it.
+        // 桌面左上/右上角不再显示时钟与状态药丸；网格按无时钟布局排版。
         val bottomInset = AerialSettings.homeBottomInset.dp
         val tileScale = AerialSettings.tileScale
-        val metrics = remember(maxWidth, maxHeight, columns, oneRow, plateNames, peek, hasPlate, largeClock, clockRightNow, ccLeftNow, bottomInset, tileScale, fillGrid) {
-            GridMetrics(maxWidth, maxHeight - bottomInset, columns, oneRow, plateNames, peek, hasPlate, largeClock, clockRightNow, ccLeftNow, tileScale, fillGrid)
+        val metrics = remember(maxWidth, maxHeight, columns, oneRow, plateNames, peek, hasPlate, bottomInset, tileScale, fillGrid) {
+            GridMetrics(maxWidth, maxHeight - bottomInset, columns, oneRow, plateNames, peek, hasPlate, false, false, false, tileScale, fillGrid)
         }
         val inGrid = if (fillGrid) focusedRow >= metrics.shelfRows else focusedRow >= if (oneRow) 1 else 2
         val collapsePx = with(density) { metrics.collapse.toPx() }
@@ -828,6 +823,9 @@ fun HomeScreen(
                                     // Sliding left brings the next one in, as a page turns. Held
                                     // longer, it is the grid's or a tile's drag, not a page turn.
                                     Wallpapers.step(if (dx < 0f) 1 else -1)?.let(Wallpapers::select)
+                                } else if (fingers == 1 && dy > downSlop && abs(dy) > abs(dx) * 1.5f && scroll.value <= 1f) {
+                                    // 单指下滑（桌面已在顶部）= 打开 CarDesk 风格控制中心。
+                                    vm.overlay = Overlay.CarCenter
                                 }
                                 fromX = Float.NaN
                                 fingers = 0
@@ -906,43 +904,7 @@ fun HomeScreen(
                     .fillMaxSize()
                     .offset { IntOffset(0, -scroll.value.roundToInt()) },
             ) {
-                val clockRight = AerialSettings.clockRight
-                // The large clock stands over the top row; the small one is the time and weather in
-                // one line, top left or beside the pill, so the wallpaper keeps the screen.
-                if (AerialSettings.largeClock) {
-                    ShelfClock(
-                        now = now,
-                        alignEnd = clockRight,
-                        modifier = Modifier
-                            .diagLayer("clock")
-                            .align(if (clockRight) Alignment.TopEnd else Alignment.TopStart)
-                            .padding(horizontal = metrics.margin)
-                            .padding(top = metrics.clockY)
-                            // No offscreen buffer while it fades: it would be the clock's capBox, and the
-                            // Chinese, the icon and the shadows above and below it were cut off (#727).
-                            .graphicsLayer {
-                                alpha = 1f - (scroll.value / collapsePx * 1.6f).coerceIn(0f, 1f)
-                                compositingStrategy = CompositingStrategy.ModulateAlpha
-                            },
-                        toSaver = { clockToSaver.value },
-                        saving = vm.screensaverVisible,
-                        away = carrying,
-                    )
-                } else if (!clockRight) {
-                    CornerClock(
-                        now = now,
-                        modifier = Modifier
-                            .diagLayer("clock")
-                            .padding(start = metrics.margin, top = 28.dp)
-                            .graphicsLayer {
-                                alpha = 1f - (scroll.value / collapsePx * 1.6f).coerceIn(0f, 1f)
-                                compositingStrategy = CompositingStrategy.ModulateAlpha
-                            },
-                        toSaver = { toSaver.value },
-                        saving = vm.screensaverVisible,
-                    )
-                }
-
+                // 桌面角落不再显示时钟（主屏幕下滑进入控制中心，桌面保持干净）。
                 // The rows below the shelf stay out of sight until Home scrolls to them: in one row
                 // unless set to peek; in two rows always, as the second row already shows there are more.
                 val hiddenFrom = when {
@@ -1053,107 +1015,8 @@ fun HomeScreen(
         homeShot?.let { shot -> Canvas(Modifier.fillMaxSize()) { drawImage(shot) } }
         PanelBackdrop(Wallpapers.frosted.takeIf { Wallpapers.backdrop != null }, { backdropFrost }, { backdropVeil })
 
-        // The pill holds only the network and Control Center. The time joins it once the clock
-        // above the top row has scrolled away, so the screen never shows the time twice. The small
-        // clock on the right puts the time and weather just left of the pill.
-        // The pill follows Control Center's corner (ccLeft), so Up from the top row opens the panel
-        // where its owner expects it: on a car head unit, along the left edge.
-        val pillLeft = AerialSettings.ccLeft
-        Row(
-            Modifier
-                .align(if (pillLeft) Alignment.TopStart else Alignment.TopEnd)
-                .padding(
-                    top = 28.dp,
-                    start = if (pillLeft) metrics.margin - 14.dp else 0.dp,
-                    end = if (pillLeft) 0.dp else metrics.margin - 14.dp,
-                )
-                .graphicsLayer { alpha = if (overlay is Overlay.ControlCenter) 0f else 1f },
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            // With the pill now on the left, the small clock keeps its own corner (below).
-            if (!AerialSettings.largeClock && AerialSettings.clockRight && !pillLeft) {
-                CornerClock(
-                    now = now,
-                    modifier = Modifier
-                        .diagLayer("clock")
-                        .padding(end = 14.dp)
-                        .graphicsLayer {
-                            alpha = 1f - (scroll.value / collapsePx * 1.6f).coerceIn(0f, 1f)
-                            compositingStrategy = CompositingStrategy.ModulateAlpha
-                        },
-                    toSaver = { toSaver.value },
-                    saving = vm.screensaverVisible,
-                )
-            }
-            StatusPill(
-                now = now,
-                network = vm.network,
-                showTime = if (dragged) pastShelf else inGrid,
-                enabled = gridEnabled && moving == null,
-                focusRequester = pillRequester,
-                modifier = Modifier
-                    .diagLayer("pill")
-                    // Down goes back to the top-row tile Up came from, not to the nearest one,
-                    // which under the pill is the last of the row (issue #703). Left and right do
-                    // too: an elder who strayed up here pressed them and nothing moved (#1215).
-                    // Without that tile, left is the row's last and right its first.
-                    .focusProperties {
-                        val key = focusedKey
-                        val rowEnd = minOf(apps.size, columns) - 1
-                        if (key != null && apps.indexOfFirst { it.key == key } in 0..rowEnd) {
-                            down = requester(key); left = requester(key); right = requester(key)
-                        } else if (rowEnd >= 0) {
-                            left = requester(apps[rowEnd].key); right = requester(apps[0].key)
-                        }
-                    }
-                    .graphicsLayer {
-                        alpha = 1f - (toSaver.value * 2f).coerceIn(0f, 1f)
-                        // No offscreen buffer: it would cut the focused pill's 8% growth to a box.
-                        compositingStrategy = CompositingStrategy.ModulateAlpha
-                    },
-                onFocused = { gained ->
-                    // The window hands its first focus to the top-most control; the top row is where Home starts.
-                    if (gained) {
-                        if (focusedKey == null) {
-                            if (apps.isNotEmpty()) focusApp(0)
-                        } else {
-                            pillFocused = true
-                        }
-                    }
-                },
-                onClick = {
-                    // A tap focuses the pill and opens Control Center in the same frame, before
-                    // onFocused hears of it: note it here so focus comes back to the pill.
-                    pillFocused = true
-                    vm.overlay = Overlay.ControlCenter()
-                },
-            )
-        }
-
-        // The small clock, when the pill it used to share a row with has moved to the other corner.
-        if (!AerialSettings.largeClock && AerialSettings.clockRight && pillLeft) {
-            Row(
-                Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(top = 28.dp, end = metrics.margin - 14.dp)
-                    .graphicsLayer { alpha = if (overlay is Overlay.ControlCenter) 0f else 1f },
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                CornerClock(
-                    now = now,
-                    modifier = Modifier
-                        .diagLayer("clock")
-                        .padding(end = 14.dp)
-                        .graphicsLayer {
-                            alpha = 1f - (scroll.value / collapsePx * 1.6f).coerceIn(0f, 1f)
-                            compositingStrategy = CompositingStrategy.ModulateAlpha
-                        },
-                    toSaver = { toSaver.value },
-                    saving = vm.screensaverVisible,
-                )
-            }
-        }
-
+        // 桌面左右上角不再显示状态/设置药丸与小钟；控制中心改为从主屏幕下滑打开。
+        // 旧版 Control Center 仍可通过遥控器 Menu 键或新控制中心里的「设置」进入。
         // Once per process, while Home is idle: Control Center, then Personalize, drawn for a few
         // frames, nearly transparent, so that their first opening is not their first draw (see
         // ControlCenter, WallpaperSheet).
@@ -1188,6 +1051,12 @@ fun HomeScreen(
             focusInputSettings = (overlay as? Overlay.ControlCenter)?.focusInputSettings == true,
             focus = (overlay as? Overlay.ControlCenter)?.focus ?: ControlCenterFocus.Default,
             onStartScreensaver = onStartScreensaver,
+        )
+
+        CarCenter(
+            visible = overlay is Overlay.CarCenter,
+            onDismiss = { vm.overlay = Overlay.None },
+            onSettings = { vm.overlay = Overlay.Wallpaper() },
         )
 
         FolderView(

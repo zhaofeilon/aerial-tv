@@ -90,6 +90,7 @@ import app.orchard.tv.system.FrameStats
 import app.orchard.tv.wallpaper.AerialFormats
 import app.orchard.tv.wallpaper.ScreensaverMode
 import app.orchard.tv.system.SystemScreensaver
+import app.orchard.tv.system.TirePressure
 import app.orchard.tv.system.WhaleyBoot
 import app.orchard.tv.system.WhaleyCecSwitch
 import app.orchard.tv.system.Diagnostics
@@ -325,6 +326,8 @@ class MainActivity : ComponentActivity() {
         if (DiagLog.softLayer(this) && uhd == 1f) window.decorView.setLayerType(View.LAYER_TYPE_SOFTWARE, null)
         FrameStats.attach(window)
         logWindow()
+        // 胎压：从车机 logcat 的 zza/TPMSBean 解析，供下滑控制中心的胎压卡片显示。
+        TirePressure.start()
 
         val home: @Composable () -> Unit = {
             // TVs ship at different densities for the same 1080p panel (Xiaomi 320dpi, TCL 240dpi),
@@ -438,6 +441,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        TirePressure.stop()
         if (locked) runCatching { unregisterReceiver(unlocked) }
         runCatching { unregisterReceiver(screenOnReceiver) }
         super.onDestroy()

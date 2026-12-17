@@ -237,6 +237,9 @@ object AerialSettings {
     /** 勾选要显示在桌面的车控快捷键 id，顺序按 CarDesk 快捷键列表；默认保留原来的六块。 */
     var carDeskTiles by mutableStateOf(CarShortcuts.DEFAULT_DESKTOP); private set
 
+    /** 下滑控制中心「车辆控制」里显示的车控快捷键 id；默认包含目前已有的全部车控。 */
+    var carCenterControls by mutableStateOf(CarShortcuts.ALL.map { it.id }); private set
+
     /** 桌面铺满整屏：图标从顶上往下排，整块屏幕都能放图标，不再只挤在最低一排。 */
     var fillHome by mutableStateOf(false); private set
 
@@ -383,6 +386,13 @@ object AerialSettings {
         carDeskTiles = prefs.getString("car_desk_tiles", null)?.split(',')?.map { it.trim() }?.filter {
             it.isNotEmpty() && CarShortcuts.byId(it) != null
         } ?: CarShortcuts.DEFAULT_DESKTOP
+        val savedCenter = prefs.getString("car_center_controls", null)
+        carCenterControls = if (savedCenter == null) {
+            CarShortcuts.ALL.map { it.id }
+        } else {
+            val order = CarShortcuts.ALL.map { it.id }
+            savedCenter.split(',').map { it.trim() }.filter { it in order }.distinct()
+        }
         fillHome = prefs.getBoolean("home_fill", false)
         vehicleGateway = prefs.getString("vehicle_gateway", null) ?: "192.168.1.1:30086"
         vehicleTireDids = didsOf(prefs.getString("vehicle_tire_dids", null))
@@ -536,6 +546,24 @@ object AerialSettings {
         val next = if (id in carDeskTiles) carDeskTiles - id else carDeskTiles + id
         carDeskTiles = next
         app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putString("car_desk_tiles", next.joinToString(",")) }
+    }
+
+    // ---- 下滑控制中心的车控编辑 ----
+
+    fun toggleCarCenterControl(id: String) {
+        if (CarShortcuts.byId(id) == null) return
+        val order = CarShortcuts.ALL.map { it.id }
+        val current = carCenterControls
+        val next = if (id in current) current - id else (current + id).sortedBy { order.indexOf(it) }
+        carCenterControls = next
+        app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putString("car_center_controls", next.joinToString(",")) }
+    }
+
+    fun updateCarCenterControls(ids: List<String>) {
+        val order = CarShortcuts.ALL.map { it.id }
+        val next = ids.filter { it in order }.distinct().sortedBy { order.indexOf(it) }
+        carCenterControls = next
+        app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putString("car_center_controls", next.joinToString(",")) }
     }
 
     fun chooseFillHome(on: Boolean) {
