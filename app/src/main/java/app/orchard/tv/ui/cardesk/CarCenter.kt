@@ -2,7 +2,6 @@ package app.orchard.tv.ui.cardesk
 
 import android.content.Context
 import android.content.Intent
-import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
@@ -14,6 +13,7 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -140,10 +140,34 @@ fun CarCenter(
                     Brush.verticalGradient(
                         listOf(Color(0xBA141A24), Color(0xD6090C12)),
                     ),
-                )
-                .padding(horizontal = 24.dp, vertical = 14.dp),
+                ),
         ) {
-            Column(Modifier.fillMaxSize()) {
+            // 空白处上划返回桌面；放在内容下层，只接管没被按钮/网格吃掉的空白区域触摸。
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .pointerInput(visible) {
+                        if (!visible) return@pointerInput
+                        var totalDy = 0f
+                        detectVerticalDragGestures(
+                            onDragStart = { totalDy = 0f },
+                            onDragCancel = { totalDy = 0f },
+                            onVerticalDrag = { change, dy ->
+                                totalDy += dy
+                                change.consume()
+                            },
+                            onDragEnd = {
+                                if (totalDy <= -90.dp.toPx()) onDismiss()
+                                totalDy = 0f
+                            },
+                        )
+                    },
+            )
+            Column(
+                Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 24.dp, vertical = 14.dp),
+            ) {
                 // 左上角一排：编辑/完成、桌面设置、返回，然后「控制中心」标题。
                 Row(
                     Modifier.fillMaxWidth(),
@@ -348,17 +372,8 @@ fun CarCenter(
                                                             AerialSettings.toggleCarCenterControl(s.id)
                                                             tick++
                                                         } else {
-                                                            val ok = CarShortcuts.execute(context, s.id)
+                                                            CarShortcuts.execute(context, s.id)
                                                             tick++
-                                                            val nowOn = s.toggle && CarShortcuts.isOn(context, s.id)
-                                                            val label = if (s.toggle) "${s.label} ${if (nowOn) "已开" else "已关"}" else s.label
-                                                            runCatching {
-                                                                Toast.makeText(
-                                                                    context,
-                                                                    if (ok) "已发送：$label" else "发送失败：$label",
-                                                                    Toast.LENGTH_SHORT,
-                                                                ).show()
-                                                            }
                                                         }
                                                     },
                                                 )
