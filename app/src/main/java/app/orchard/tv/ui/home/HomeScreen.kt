@@ -1212,7 +1212,6 @@ fun HomeScreen(
             app = menu?.let { vm.entry(it.key) },
             anchor = menu?.anchor,
             inFolder = menu?.inFolder != null,
-            folders = vm.folders(),
             onHide = { key ->
                 closeMenu()
                 vm.hide(key)
@@ -1239,12 +1238,6 @@ fun HomeScreen(
             onSourceDevice = { id, device ->
                 closeMenu()
                 SourceLooks.chooseDevice(id, device)
-            },
-            onToFolder = { key, id ->
-                val folderKey = vm.putInFolder(key, id)
-                // From Home, focus goes to the folder the app went into.
-                if (menu?.inFolder == null) focusAfterOverlay = folderKey
-                closeMenu()
             },
             onOutOfFolder = { key ->
                 vm.takeOutOfFolder(key)

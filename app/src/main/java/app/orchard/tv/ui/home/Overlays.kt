@@ -136,13 +136,13 @@ fun MenuRow(
     }
 }
 
-private enum class MenuPage { Main, Folders, Rename, Device }
+private enum class MenuPage { Main, Rename, Device }
 
 private val MenuWidth = 250.dp
 
 /**
- * Long-press menu, opening out of the tile it belongs to. Choosing a folder or a folder's name
- * opens a list in the same menu; Back returns from it.
+ * Long-press menu, opening out of the tile it belongs to. Choosing a folder's name opens a list
+ * in the same menu; Back returns from it.
  */
 @Composable
 fun AppMenu(
@@ -150,8 +150,6 @@ fun AppMenu(
     anchor: Rect?,
     /** The menu belongs to an app inside a folder. */
     inFolder: Boolean,
-    /** The folders on Home, for Move to Folder. */
-    folders: List<Folder>,
     onHide: (String) -> Unit,
     onInfo: (String) -> Unit,
     onUninstall: (String) -> Unit,
@@ -161,8 +159,6 @@ fun AppMenu(
     onBootTarget: (String) -> Unit,
     /** What is plugged into a pinned input, by its input id; null puts the input's own tile back. */
     onSourceDevice: (String, SourceDevice?) -> Unit,
-    /** Into folder id, or a new folder when null. */
-    onToFolder: (String, String?) -> Unit,
     onOutOfFolder: (String) -> Unit,
     onRenameFolder: (String, String) -> Unit,
     onUngroup: (String) -> Unit,
@@ -176,7 +172,6 @@ fun AppMenu(
     val scroll = rememberScrollState()
     var page by remember(shownApp.key, visible) { mutableStateOf(MenuPage.Main) }
     val folder = shownApp.folder
-    val holder = folders.firstOrNull { shownApp.key in it.apps }
     // A look at the disk (and a hash, for an input): once per app, not on each recomposition of the
     // menu as it grows in.
     val customIcon = remember(shownApp.key, CustomIcons.version) { CustomIcons.has(shownApp.key) }
@@ -227,7 +222,6 @@ fun AppMenu(
             ) {
                 val title = when (page) {
                     MenuPage.Main -> shownApp.label
-                    MenuPage.Folders -> stringResource(R.string.menu_to_folder)
                     MenuPage.Rename -> stringResource(R.string.menu_rename_folder)
                     MenuPage.Device -> stringResource(R.string.menu_source_device)
                 }
@@ -244,22 +238,15 @@ fun AppMenu(
                         else -> {
                             // In a folder too: its apps keep an order of their own (issue #1344).
                             if (inFolder) MenuRow(Glyph.Folder, stringResource(R.string.menu_out_of_folder), { onOutOfFolder(shownApp.key) }, focusRequester = first)
-                            MenuRow(
-                                Glyph.Folder,
-                                stringResource(R.string.menu_to_folder),
-                                { page = MenuPage.Folders },
-                                focusRequester = if (inFolder) null else first,
-                                trailing = "›",
-                            )
                             if (shownApp.source != null) {
                                 // A pinned TV input: no app info or uninstall, and "remove" unpins it.
-                                MenuRow(Glyph.Input, stringResource(R.string.menu_source_device), { page = MenuPage.Device }, trailing = "›")
+                                MenuRow(Glyph.Input, stringResource(R.string.menu_source_device), { page = MenuPage.Device }, focusRequester = if (inFolder) null else first, trailing = "›")
                                 if (customIcon) {
                                     MenuRow(Glyph.Photo, stringResource(R.string.menu_reset_icon), { onResetIcon(shownApp.key) })
                                 }
                                 MenuRow(Glyph.EyeSlash, stringResource(R.string.menu_unpin_source), { onUnpin(shownApp.key) })
                             } else {
-                                MenuRow(Glyph.EyeSlash, stringResource(R.string.menu_hide), { onHide(shownApp.key) })
+                                MenuRow(Glyph.EyeSlash, stringResource(R.string.menu_hide), { onHide(shownApp.key) }, focusRequester = if (inFolder) null else first)
                                 // A picture chosen on the phone page; changing it is done there.
                                 if (customIcon) {
                                     MenuRow(Glyph.Photo, stringResource(R.string.menu_reset_icon), { onResetIcon(shownApp.key) })
@@ -276,13 +263,6 @@ fun AppMenu(
                             if (shownApp.removable) {
                                 MenuRow(Glyph.Trash, stringResource(R.string.menu_uninstall), { onUninstall(shownApp.key) }, destructive = true)
                             }
-                        }
-                    }
-                    MenuPage.Folders -> {
-                        MenuRow(Glyph.Folder, stringResource(R.string.menu_new_folder), { onToFolder(shownApp.key, null) }, focusRequester = first)
-                        // The folder the app is already in is not offered.
-                        folders.filter { it.id != holder?.id }.forEach { f ->
-                            MenuRow(Glyph.Folder, f.name, { onToFolder(shownApp.key, f.id) })
                         }
                     }
                     MenuPage.Device -> {
