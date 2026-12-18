@@ -27,8 +27,11 @@ import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -654,8 +657,12 @@ fun HomeScreen(
         val ccLeftNow = AerialSettings.ccLeft
         val bottomInset = AerialSettings.homeBottomInset.dp
         val tileScale = AerialSettings.tileScale
-        val metrics = remember(maxWidth, maxHeight, columns, oneRow, plateNames, peek, hasPlate, largeClock, clockRightNow, ccLeftNow, bottomInset, tileScale, fillGrid) {
-            GridMetrics(maxWidth, maxHeight - bottomInset, columns, oneRow, plateNames, peek, hasPlate, largeClock, clockRightNow, ccLeftNow, tileScale, fillGrid)
+        // 壁纸可以铺到状态栏/Dock 后面，但图标和面板仍放在系统栏之间。
+        val systemTopInset = with(density) { WindowInsets.systemBars.getTop(this).toDp() }
+        val systemBottomInset = with(density) { WindowInsets.systemBars.getBottom(this).toDp() }
+        val contentHeight = maxHeight - systemTopInset - systemBottomInset
+        val metrics = remember(maxWidth, contentHeight, columns, oneRow, plateNames, peek, hasPlate, largeClock, clockRightNow, ccLeftNow, bottomInset, tileScale, fillGrid) {
+            GridMetrics(maxWidth, contentHeight - bottomInset, columns, oneRow, plateNames, peek, hasPlate, largeClock, clockRightNow, ccLeftNow, tileScale, fillGrid)
         }
         val inGrid = if (fillGrid) focusedRow >= metrics.shelfRows else focusedRow >= if (oneRow) 1 else 2
         val collapsePx = with(density) { metrics.collapse.toPx() }
@@ -766,6 +773,11 @@ fun HomeScreen(
             }
             sourceInput != null -> SourceWallpaper(sourceInput, show = vm.resumed && !vm.screensaverVisible, cover = filmCover)
         }
+        Box(
+            Modifier
+                .fillMaxSize()
+                .windowInsetsPadding(WindowInsets.systemBars),
+        ) {
         Box(
             Modifier
                 .fillMaxSize()
@@ -1290,11 +1302,12 @@ fun HomeScreen(
 
         NoticeBanner(vm.notice, Modifier.align(Alignment.TopCenter).padding(top = 24.dp), vm.noticeGlyph)
 
-        Screensaver(visible = vm.screensaverVisible, apps = apps, now = now, skips = vm.screensaverSkips, carry = when {
-                filmSaver -> if (Wallpapers.isVideo()) SaverCarry.Video(homeVideo) else SaverCarry.Film(liveFilm)
-                stillCarry != null -> stillCarry
-                else -> null
-            },
-        )
+            Screensaver(visible = vm.screensaverVisible, apps = apps, now = now, skips = vm.screensaverSkips, carry = when {
+                    filmSaver -> if (Wallpapers.isVideo()) SaverCarry.Video(homeVideo) else SaverCarry.Film(liveFilm)
+                    stillCarry != null -> stillCarry
+                    else -> null
+                },
+            )
+        }
     }
 }

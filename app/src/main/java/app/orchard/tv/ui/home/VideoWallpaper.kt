@@ -194,7 +194,7 @@ fun VideoWallpaper(
             volume = 0f
             trackSelectionParameters = trackSelectionParameters.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, true).build()
             repeatMode = Player.REPEAT_MODE_ALL
-            // Filled to the edges whatever its shape: a wallpaper has no bars.
+            // 完整显示视频，不为填满壁纸区域而裁掉画面。
             videoScalingMode = scalingFor(shape)
             // Home is drawn over it: the display keeps its rate (see LiveWallpaper).
             videoChangeFrameRateStrategy = C.VIDEO_CHANGE_FRAME_RATE_STRATEGY_OFF
@@ -512,7 +512,7 @@ private data class FilmShape(val shape: Float, val turned: Boolean) {
     val view: Float get() = if (turned) shape else 0f
 }
 
-/** The film's view in [shape] (0 the screen's), as large as covers the screen and centred, the rest off it. */
+/** The film's view in [shape] (0 the screen's), sized to its own aspect ratio for turned films. */
 private fun Modifier.coverShape(shape: Float): Modifier = if (screenShaped(shape)) this else layout { measurable, constraints ->
     val w = constraints.maxWidth
     val h = constraints.maxHeight
@@ -524,12 +524,12 @@ private fun Modifier.coverShape(shape: Float): Modifier = if (screenShaped(shape
 }
 
 /**
- * How the decoder scales a film of [shape] into its view. A turned one's view takes its shape
- * (coverShape): nothing to crop, and the decoder's cropping counted its sides before the turn,
- * zooming it in three times (Xiaomi MiTV-MFTR0).
+ * How the decoder scales a film into its view. The car head unit keeps the full 1920×1080 frame:
+ * a 16:9 film fills the physical screen, and any other ratio is fitted with bars instead of being
+ * cropped to the shorter content area above the Dock.
  */
-private fun scalingFor(shape: FilmShape?): Int =
-    if (screenShaped(shape?.view ?: 0f)) C.VIDEO_SCALING_MODE_SCALE_TO_FIT_WITH_CROPPING else C.VIDEO_SCALING_MODE_SCALE_TO_FIT
+@Suppress("UNUSED_PARAMETER")
+private fun scalingFor(shape: FilmShape?): Int = C.VIDEO_SCALING_MODE_SCALE_TO_FIT
 
 /** Each owner's video's shape once it has played, for this process. */
 private val filmShapes = java.util.concurrent.ConcurrentHashMap<String, FilmShape>()

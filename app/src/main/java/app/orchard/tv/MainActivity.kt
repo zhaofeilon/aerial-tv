@@ -45,6 +45,7 @@ import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.core.content.ContextCompat
+import androidx.core.view.WindowCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.lifecycleScope
@@ -169,6 +170,16 @@ class MainActivity : ComponentActivity() {
         override fun onReceive(context: Context, intent: Intent) = startReal(null)
     }
 
+    /**
+     * 壁纸层按物理屏完整绘制到系统栏后面；不主动隐藏状态栏或 Dock。
+     * 桌面内容区在 Compose 中自行消费 systemBars insets，避免图标和面板被 Dock 盖住。
+     */
+    private fun enableWallpaperEdgeToEdge() {
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        window.statusBarColor = Color.TRANSPARENT
+        window.navigationBarColor = Color.TRANSPARENT
+    }
+
     private fun showLocked() {
         locked = true
         DiagLog.i("onCreate before the user is unlocked; showing the kept backdrop")
@@ -217,11 +228,13 @@ class MainActivity : ComponentActivity() {
         DiagLog.catchCrashes()
         if (!GuardSetup.isUserUnlocked(this)) {
             super.onCreate(null)
+            enableWallpaperEdgeToEdge()
             if (handOverToFirmwareFallbackHome()) return
             showLocked()
             return
         }
         super.onCreate(savedInstanceState)
+        enableWallpaperEdgeToEdge()
         if (savedInstanceState == null && reopenAsHome()) return
         WhaleyBoot.turnOffPowerLight(this)
         startReal(savedInstanceState)
