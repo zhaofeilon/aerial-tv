@@ -260,13 +260,7 @@ fun WallpaperSheet(
                         },
                         AerialSettings::chooseHomeLayout, first = true,
                     )
-                    // Two rows show the second row whole; only one row has a peek to hide.
-                    if (AerialSettings.oneRowHome) Choices(
-                        R.string.st_peek, stringResource(R.string.st_peek_hint), note,
-                        listOf(true to R.string.st_peek_show, false to R.string.st_peek_hide),
-                        AerialSettings.peekNextRow, AerialSettings::choosePeekNextRow,
-                    )
-                    SliderChoice(
+                                        SliderChoice(
                         R.string.st_columns, stringResource(R.string.st_columns_hint), note,
                         AerialSettings.COLUMNS_MIN, AerialSettings.COLUMNS_MAX, step = 1,
                         current = AerialSettings.homeColumns,

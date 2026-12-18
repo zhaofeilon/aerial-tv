@@ -296,8 +296,10 @@ private class GridMetrics(screenW: Dp, screenH: Dp, val columns: Int, oneRow: Bo
         peek -> screenH - pitchY - 12.dp - firstGap
         // Nothing peeks under the row, so it goes as low as it fits: the plate as far from the
         // bottom edge as from the sides, or without a plate, room for the focused app's name.
-        plate -> screenH - tileH - (PlateMarginBottom + PlatePadV) - firstGap
-        else -> screenH - tileH - 70.dp
+        // 单排且不露出第二排：图标直接贴到可用区域底部，只留底板自身的 8dp 内边距。
+        plate -> screenH - tileH - PlatePadV - firstGap
+        // 无底板时下方还要显示应用名（24dp 字高，距图标 10dp），只留名字所需高度。
+        else -> screenH - tileH - 38.dp - firstGap
     }
 
     /**
@@ -645,7 +647,7 @@ fun HomeScreen(
         val hasPlate = AerialSettings.homePlate && !fillGrid
         // With every name shown, the top row's go on its glass plate, which grows to hold them.
         val plateNames = AerialSettings.showAllNames && hasPlate
-        val peek = AerialSettings.peekNextRow && !fillGrid
+        val peek = false
         val largeClock = AerialSettings.largeClock
         val clockRightNow = AerialSettings.clockRight
         // Control Center's corner；时钟布局仍按旧的左右角设置计算。

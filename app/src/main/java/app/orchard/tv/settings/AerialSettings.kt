@@ -143,8 +143,8 @@ object AerialSettings {
      */
     var previewApps by mutableIntStateOf(0)
 
-    /** In one-row mode, the top of the second row peeking under the first; off hides it until you go down. */
-    var peekNextRow by mutableStateOf(true); private set
+    /** 固定为不露出第二排（设置项已移除）。 */
+    var peekNextRow by mutableStateOf(false); private set
 
     /** Interface sounds (system/Sounds), as tvOS plays them on every press. */
     var uiSounds by mutableStateOf(UiSounds.Tv); private set
@@ -382,7 +382,7 @@ object AerialSettings {
         pinSet = pinHash != null
         pinArrows = prefs.getBoolean("pin_arrows", false)
         oneRowHome = prefs.getBoolean("one_row_home", true)
-        peekNextRow = prefs.getBoolean("peek_next_row", true)
+        peekNextRow = false
         chosenColumns = prefs.getInt("home_columns", DEFAULT_HOME_COLUMNS).coerceIn(COLUMNS_MIN, COLUMNS_MAX)
         clockRight = prefs.getBoolean("clock_right", false)
         ccLeft = prefs.getBoolean("cc_left", false)
@@ -494,8 +494,8 @@ object AerialSettings {
     }
 
     fun choosePeekNextRow(on: Boolean) {
-        peekNextRow = on
-        app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putBoolean("peek_next_row", on) }
+        peekNextRow = false
+        app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { remove("peek_next_row") }
     }
 
     fun chooseUiSounds(kind: UiSounds) {
