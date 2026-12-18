@@ -183,16 +183,16 @@ fun CarCenter(
                     .padding(horizontal = 20.dp, vertical = 14.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                // 左侧竖排：编辑/完成、桌面设置、返回、一键ADB，以及编辑模式下的每行/全选/清空。
+                // 左侧竖排图标栏（窄列，只显示图标）：编辑/完成、桌面设置、返回、一键ADB，以及编辑模式下的每行列数/全选/清空。
                 Column(
                     Modifier
-                        .width(104.dp)
+                        .width(56.dp)
                         .fillMaxHeight(),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     CenterSideButton(
-                        text = if (editing) "完成" else "编辑",
+                        label = if (editing) "完成" else "编辑",
                         glyph = if (editing) Glyph.Check else Glyph.Pencil,
                         active = editing,
                         requester = firstFocus,
@@ -204,17 +204,17 @@ fun CarCenter(
                         },
                     )
                     CenterSideButton(
-                        text = "桌面设置",
+                        label = "桌面设置",
                         glyph = Glyph.Gear,
                         onClick = onSettings,
                     )
                     CenterSideButton(
-                        text = "返回",
+                        label = "返回",
                         glyph = Glyph.ChevronLeft,
                         onClick = onDismiss,
                     )
                     CenterSideButton(
-                        text = if (adbRunning) "ADB中…" else "一键ADB",
+                        label = if (adbRunning) "ADB执行中" else "一键ADB授权",
                         glyph = Glyph.Power,
                         enabled = !adbRunning,
                         onClick = {
@@ -238,35 +238,22 @@ fun CarCenter(
                             }
                         },
                     )
-                    if (adbMessage != null) {
-                        BasicText(
-                            adbMessage ?: "",
-                            style = Type.Caption.copy(color = SoftText, textAlign = TextAlign.Center),
-                            maxLines = 3,
-                        )
-                    }
                     if (editing) {
                         Spacer(Modifier.height(2.dp))
-                        BasicText("每行数量", style = Type.Caption.copy(color = SoftText))
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        ) {
-                            CenterMiniPill("−") {
-                                AerialSettings.chooseCarCenterColumns(AerialSettings.carCenterColumns - 1)
-                                tick++
-                            }
-                            BasicText(
-                                "${AerialSettings.carCenterColumns}",
-                                style = Type.Body.copy(color = Color.White),
-                            )
-                            CenterMiniPill("+") {
-                                AerialSettings.chooseCarCenterColumns(AerialSettings.carCenterColumns + 1)
-                                tick++
-                            }
+                        CenterSideSymbol("−") {
+                            AerialSettings.chooseCarCenterColumns(AerialSettings.carCenterColumns - 1)
+                            tick++
+                        }
+                        BasicText(
+                            "${AerialSettings.carCenterColumns}列",
+                            style = Type.Caption.copy(color = SoftText),
+                        )
+                        CenterSideSymbol("+") {
+                            AerialSettings.chooseCarCenterColumns(AerialSettings.carCenterColumns + 1)
+                            tick++
                         }
                         CenterSideButton(
-                            text = "全选",
+                            label = "全选",
                             glyph = Glyph.Check,
                             onClick = {
                                 AerialSettings.updateCarCenterControls(CarShortcuts.ALL.map { it.id })
@@ -274,7 +261,7 @@ fun CarCenter(
                             },
                         )
                         CenterSideButton(
-                            text = "清空",
+                            label = "清空",
                             glyph = Glyph.Trash,
                             onClick = {
                                 AerialSettings.updateCarCenterControls(emptyList())
@@ -522,8 +509,8 @@ private fun CenterPill(
 
 @Composable
 private fun CenterSideButton(
-    text: String,
-    glyph: Glyph? = null,
+    label: String,
+    glyph: Glyph,
     active: Boolean = false,
     enabled: Boolean = true,
     requester: FocusRequester? = null,
@@ -531,13 +518,13 @@ private fun CenterSideButton(
 ) {
     Pressable(
         onClick = { if (enabled) onClick() },
-        modifier = Modifier.width(104.dp),
+        modifier = Modifier.size(44.dp),
         enabled = enabled,
         focusRequester = requester,
-        focusedScale = 1.04f,
-        label = text,
+        focusedScale = 1.06f,
+        label = label,
     ) { state ->
-        val shape = RoundedCornerShape(12.dp)
+        val shape = RoundedCornerShape(13.dp)
         val bg = when {
             !enabled -> Color(0x14FFFFFF)
             state.focused -> Color(0x3DFFFFFF)
@@ -549,27 +536,32 @@ private fun CenterSideButton(
             active -> AccentBlue
             else -> Color(0x26FFFFFF)
         }
-        Row(
+        Box(
             Modifier
-                .fillMaxWidth()
-                .height(34.dp)
+                .fillMaxSize()
                 .clip(shape)
                 .background(bg)
-                .border(1.dp, stroke, shape)
-                .padding(horizontal = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Center,
+                .border(1.dp, stroke, shape),
+            contentAlignment = Alignment.Center,
         ) {
-            if (glyph != null) {
-                GlyphIcon(glyph, if (enabled) Color.White else SoftText, 14.dp)
-                Spacer(Modifier.width(4.dp))
-            }
-            BasicText(
-                text,
-                style = Type.Caption.copy(color = if (enabled) Color.White else SoftText, fontSize = 12.5.sp),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            GlyphIcon(glyph, if (enabled) Color.White else SoftText, 20.dp)
+        }
+    }
+}
+
+@Composable
+private fun CenterSideSymbol(text: String, onClick: () -> Unit) {
+    Pressable(onClick = onClick, modifier = Modifier.size(36.dp), focusedScale = 1.06f, label = text) { state ->
+        val shape = RoundedCornerShape(11.dp)
+        Box(
+            Modifier
+                .fillMaxSize()
+                .clip(shape)
+                .background(if (state.focused) Color(0x3DFFFFFF) else Color(0x1FFFFFFF))
+                .border(1.dp, if (state.focused) Color(0xB3FFFFFF) else Color(0x22FFFFFF), shape),
+            contentAlignment = Alignment.Center,
+        ) {
+            BasicText(text, style = Type.Title.copy(color = Color.White))
         }
     }
 }
