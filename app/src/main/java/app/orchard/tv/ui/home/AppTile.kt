@@ -442,12 +442,12 @@ fun AppTile(
                     )
                 }
                 // Touch on a car screen: 长按约 350ms 后松手打开 App 菜单；长按后移动则换位。
-                // 长按 350ms 后进入可移动状态：保持不动约 120ms 立即弹出 App 菜单（无需松手）；
-                // 期间移动手指则直接拖动换位。车机触摸抖动大，长按前允许 32dp 位移。
+                // 按住约 350ms 后进入可移动状态：移动手指则拖动换位；保持不动满 1 秒
+                // 立即弹出 App 菜单（无需松手，也不会在松手时触发）。长按前允许 32dp 抖动。
                 .pointerInput(enabled, dragEnabled) {
                     if (!enabled || !dragEnabled) return@pointerInput
-                    val longPressMs = 350L
-                    val menuHoldMs = 120L
+                    val armMs = 350L
+                    val menuMs = 1000L
                     val dragSlop = 12.dp.toPx()
                     val cancelSlop = 32.dp.toPx()
                     awaitEachGesture {
@@ -456,11 +456,10 @@ fun AppTile(
                         var total = Offset.Zero
                         var released = false
                         var cancelled = false
-                        var longPressed = false
+                        var armed = false
                         var menuShown = false
                         var dragStarted = false
                         var dragged = Offset.Zero
-                        var armedAt = 0L
                         pressed = true
                         val downAt = SystemClock.uptimeMillis()
                         fun beginDrag(initial: Offset) {
@@ -471,26 +470,23 @@ fun AppTile(
                         }
                         while (true) {
                             val now = SystemClock.uptimeMillis()
-                            if (!longPressed && now - downAt >= longPressMs) {
-                                longPressed = true
+                            val elapsed = now - downAt
+                            if (!armed && elapsed >= armMs) {
+                                armed = true
                                 runCatching { focusRequester.requestFocus() }
                                 Sounds.select()
-                                if (total.getDistance() > dragSlop) beginDrag(total) else armedAt = now
+                                if (total.getDistance() > dragSlop) beginDrag(total)
                             }
-                            if (longPressed && !dragStarted) {
-                                if (total.getDistance() > dragSlop) {
-                                    beginDrag(total)
-                                } else if (armedAt > 0 && now - armedAt >= menuHoldMs) {
-                                    pressed = false
-                                    longPress(bounds)
-                                    menuShown = true
-                                    break
-                                }
+                            if (armed && !dragStarted && elapsed >= menuMs) {
+                                pressed = false
+                                longPress(bounds)
+                                menuShown = true
+                                break
                             }
                             val wait = when {
                                 dragStarted -> 30L
-                                !longPressed -> (longPressMs - (now - downAt)).coerceAtLeast(16L)
-                                else -> (menuHoldMs - (now - armedAt)).coerceAtLeast(16L)
+                                !armed -> (armMs - elapsed).coerceAtLeast(16L)
+                                else -> (menuMs - elapsed).coerceAtLeast(16L)
                             }
                             val event = withTimeoutOrNull(wait) { awaitPointerEvent() }
                             if (event == null) continue
@@ -505,7 +501,7 @@ fun AppTile(
                                 dragged += delta
                                 change.consume()
                                 dragByNow?.invoke(dragged)
-                            } else if (longPressed) {
+                            } else if (armed) {
                                 if (total.getDistance() > dragSlop) beginDrag(total)
                             } else if (total.getDistance() > cancelSlop) {
                                 cancelled = true
@@ -516,14 +512,10 @@ fun AppTile(
                         if (dragStarted) {
                             dragging = false
                             dragEndNow?.invoke()
-                        } else if (released && !cancelled && !menuShown) {
-                            if (longPressed) {
-                                longPress(bounds)
-                            } else {
-                                runCatching { focusRequester.requestFocus() }
-                                Sounds.select()
-                                click(bounds)
-                            }
+                        } else if (released && !cancelled && !menuShown && !armed) {
+                            runCatching { focusRequester.requestFocus() }
+                            Sounds.select()
+                            click(bounds)
                         }
                     }
                 }
